@@ -31,3 +31,13 @@ button:disabled{opacity:.55;cursor:default}
 body.light #accounts summary{color:#5637a1}
 #accounts h2{margin-bottom:6px}
 #accounts p[id^=health]{font-size:13px;margin:4px 0 10px}
+
+/* Keep saved settings and live commands visually separate even when wrapped. */
+#form>.bar,#actions,#plan .bar,#sections{gap:12px}
+#form>.bar{margin-top:6px}
+#actions{margin-top:16px;padding-bottom:20px}
+#form>.bar button,#actions button{min-height:42px}
+@media(max-width:880px){
+  #form .columns{grid-template-columns:1fr;gap:0}
+  #form>.bar button,#actions button{flex:1 1 160px}
+}
