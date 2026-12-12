@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - develop/v1.3
+      - develop/v1.4
   workflow_dispatch:
 
 permissions:
