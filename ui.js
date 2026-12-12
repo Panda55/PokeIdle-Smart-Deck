@@ -20,6 +20,16 @@ planPanel.innerHTML=`
 <p>Uma hunt liberada por linha, incluindo a atual. Use os rendimentos horários medidos para seu time. O híbrido dá peso igual a cada indicador em relação ao melhor valor cadastrado.</p>
 <label>Objetivo <select id="goal"><option value="xp">XP</option><option value="shiny">Shiny</option><option value="outland">Outland · RMT líquido</option><option value="hybrid">Híbrido</option></select></label>
 <p>Região; espécie; nível da hunt; XP/h; shinies esperados/h; gemas líquidas/h</p>
+<details><summary>Medir a hunt atual e estimar o retorno de um drop</summary>
+<p>Observe a mesma hunt por pelo menos um minuto e três abates. O cálculo usa o XP do Pokémon nas novas linhas de combate. Confira a região antes de incluir a rota.</p>
+<div class="bar"><input id="region" placeholder="Região, ex. kanto"><button id="measure">Ler XP e abates</button></div>
+<output id="rates"></output>
+<div class="bar">
+<label>Abates/h <input type="number" min="0" id="kills"></label>
+<label>Drop efetivo (%) <input type="number" min="0" max="100" id="drop" value="0"></label>
+<label>Gemas líquidas por drop <input type="number" min="0" id="net" value="0"></label>
+<label>Shinies esperados/h <input type="number" min="0" id="expected" value="0"></label>
+<button id="include">Incluir medição</button></div></details>
 <textarea id="routes" rows="5" placeholder="kanto;Charmander;20;300000;0,04;0&#10;outland;Ancient Dragonair;150;250000;0,03;2"></textarea>
 <button id="savePlan">Salvar rotas nesta conta</button>
 <output id="planMsg"></output>
@@ -49,6 +59,9 @@ for(const [key,label] of [['splitX','Largura à esquerda'],['splitY','Altura sup
   planPanel.prepend(l)
 }
 async function loadPlan(){
+  measurement=null
+  $('rates').textContent=$('region').value=$('kills').value=''
+  for(const key of ['net','drop','expected'])$(key).value='0'
   const i=idx()
   $('routes').value=$('limit').value=$('item').value=$('planMsg').textContent=$('ruleMsg').textContent=''
   $('savePlan').disabled=true
@@ -69,7 +82,7 @@ $('savePlan').onclick=async()=>{
     const table=$('routes').value
     const count=routes(table).length
     await deck.strategy(i,'plan',{table,mode:$('goal').value})
-    if(i===idx())$('planMsg').textContent=count+' rotas salvas'
+    if(i===idx())$('planMsg').textContent=count===1?'1 rota salva':count+' rotas salvas'
   }catch(e){if(i===idx())$('planMsg').textContent=e.message}
 }
 $('den').oninput=$('tries').oninput=()=>{
@@ -105,3 +118,31 @@ for(let i=0;i<4;i++){
   $('health'+i).after(node)
 }
 setInterval(dashboard,5000)
+
+let measurement=null
+$('measure').onclick=async()=>{
+  const i=idx()
+  try{
+    const result=await deck.strategy(i,'read')
+    if(i!==idx())return
+    measurement=result.sample
+    $('rates').textContent=measurement?measurement.name+' · '+measurement.xp+' XP/h':'Aguardando amostra de combate'
+    $('kills').value=measurement?.kills??''
+  }catch(e){$('rates').textContent=e.message}
+}
+$('include').onclick=()=>{
+  try{
+    if(!measurement)throw Error('Leia a amostra primeiro')
+    const amount=id=>{
+      const v=$(id).valueAsNumber
+      if(!Number.isFinite(v)||v<0)throw Error('Confira os valores')
+      return v
+    }
+    const {net}=outland({killsPerHour:amount('kills'),multiplier:1,drops:[{baseProbability:amount('drop')/100,price:amount('net')}]})
+    const line=[$('region').value.trim(),measurement.name,measurement.level,measurement.xp,amount('expected'),net.toFixed(3)].join(';')
+    const next=[$('routes').value.trim(),line].filter(Boolean).join('\n')
+    routes(next)
+    $('routes').value=next
+    $('rates').textContent='Confira e salve as rotas para aplicar'
+  }catch(e){$('rates').textContent=e.message}
+}

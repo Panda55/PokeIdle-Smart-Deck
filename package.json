@@ -24,7 +24,8 @@
       "index.html",
       "style.css",
       "ui.js",
-      "strategy.js"
+      "strategy.js",
+      "farm-math.js"
     ],
     "win": {
       "target": "nsis"

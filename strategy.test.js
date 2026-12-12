@@ -30,3 +30,10 @@ test('market quantity, total and direction',()=>{
   assert.ok(orderAllowed({...rule,kind:'sell'},'Anunciar',lines))
   assert.ok(!orderAllowed({...rule,kind:'sell',limit:6},'Anunciar',lines))
 })
+test('estimated return from drops',()=>{
+  const {outland}=require('./farm-math')
+  const input={killsPerHour:100,multiplier:1,drops:[{baseProbability:.05,price:3}]}
+  assert.equal(outland(input).net,15)
+  input.drops[0].baseProbability=2
+  assert.throws(()=>outland(input))
+})
