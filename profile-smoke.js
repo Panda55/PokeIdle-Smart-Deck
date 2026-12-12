@@ -14,7 +14,7 @@ const windows=[]
 app.whenReady().then(async()=>{
   await new Promise((resolve,reject)=>server.once('error',reject).listen(31843,'127.0.0.1',resolve))
   for(let i=1;i<=4;i++){
-    const w=new BrowserWindow({show:false,webPreferences:{partition:'persist:smartdeck-'+i}})
+    const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,partition:'persist:smartdeck-'+i}})
     windows.push(w)
     assert.ok(w.webContents.session.isPersistent())
     await w.loadURL('http://127.0.0.1:31843/')
@@ -35,6 +35,27 @@ app.whenReady().then(async()=>{
   assert.equal(duplicate.ok,false)
   assert.match(duplicate.message,/Cancele/)
   assert.equal((await invokeRule(wc,'cancel',{})).value.running,false)
+  // Check that fresh spawns receive a first attempt before retries.
+  await wc.executeJavaScript(`(()=>{
+    const r=document.getElementById('psb08').shadowRoot
+    r.getElementById('cd').value='2'
+    r.getElementById('cl').value='6'
+    const list=document.createElement('div')
+    list.id='caidos-lista'
+    window.shots=[]
+    for(let i=1;i<=4;i++){
+      const b=document.createElement('button')
+      b.className='caido';b.dataset.slot=i;b.textContent='Target'
+      b.onclick=()=>shots.push(i)
+      list.append(b)
+    }
+    document.body.append(list)
+  })()`)
+  for(let i=0;i<40;i++){
+    if(await wc.executeJavaScript('shots.length>=4'))break
+    await new Promise(r=>setTimeout(r,250))
+  }
+  assert.equal(await wc.executeJavaScript('shots.slice(0,4).join(",")'),'1,2,3,4')
   await flushProfiles(windows.map(w=>w.webContents.session))
   server.close()
   app.quit()

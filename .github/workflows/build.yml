@@ -91,16 +91,16 @@ jobs:
           gh release create $env:GITHUB_REF_NAME @files @flags
           if ($LASTEXITCODE -ne 0) { throw "Falha na publicacao" }
 
-      - name: Publicar apenas a beta 6
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.event.head_commit.message == 'Publish v1.5.0-beta.6 with spaced settings controls'
+      - name: Publicar apenas a beta 7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.event.head_commit.message == 'Publish v1.5.0-beta.7 with Spawn capture queue'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
-          if ($version -ne '1.5.0-beta.6') { throw "Versao inesperada" }
+          if ($version -ne '1.5.0-beta.7') { throw "Versao inesperada" }
           $exe = "dist/PokeIdle-Smart-Deck-Setup-$version.exe"
           $hash = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe).Path)))
           if (!(Select-String -SimpleMatch $hash dist/beta.yml)) { throw "SHA512 invalido" }
-          gh release create "v$version" "$exe" "$exe.blockmap" dist/beta.yml dist/SHA256.txt --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Smart Deck $version" --notes "Botões de configuração e execução separados. Inclui a correção das regras de Prey e Mercado e mensagens de estado."
+          gh release create "v$version" "$exe" "$exe.blockmap" dist/beta.yml dist/SHA256.txt --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Smart Deck $version" --notes "Fila rápida para Spawn. Prioriza a primeira tentativa por alvo e o tempo restante, com intervalo de 0,5 s entre alvos e limite individual de tentativas. Inclui correções do Mercado e de espaçamento."
           if ($LASTEXITCODE -ne 0) { throw "Erro ao publicar beta" }
