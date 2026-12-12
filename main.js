@@ -42,13 +42,14 @@ async function command(i,action,settings){const wc=account(i);if(!trusted(wc.get
 handle('deck:strategy',async(i,action,data={})=>{
   const wc=account(i)
   if(!trusted(wc.getURL()))throw Error('Abra o jogo')
-  if(!['read','plan','arm','cancel','catchOn','catchOff','ruleStatus'].includes(action))throw Error('Ação inválida')
+  if(!['read','plan','arm','cancel','catchOn','catchOff','ruleStatus','preview'].includes(action))throw Error('Ação inválida')
   const {mode,table,kind,limit,item}=data
   if(action==='plan'){
     if(!['xp','shiny','outland','hybrid'].includes(mode)||typeof table!=='string'||table.length>40000)throw Error('Plano inválido')
     require('./strategy').routes(table)
   }
-  if(action==='arm'){
+  if(action==='preview'&&kind==='prey')throw Error('Selecione Compra ou Venda')
+  if(action==='arm'||action==='preview'){
     if(!['prey','buy','sell'].includes(kind)||!Number.isSafeInteger(limit)||limit<1||
        typeof item!=='string'||!item.trim()||item.length>100||/[\r\n]/.test(item)||
        (kind==='prey'&&!['spawn','captura','dano','defesa'].includes(item)))throw Error('Confira o alvo e o limite')
@@ -108,7 +109,7 @@ if(app.isPackaged){
 }
 handle('deck:update-install',async()=>{if(!updateState.ready)throw Error('Atualização não baixada');installing=true;await exitSafely()});
 handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('deck:visual',x=>{prefs.visual=visual(x);savePrefs();layout();return prefs.visual});handle('deck:prefs',()=>prefs);handle('deck:preferences',(x)=>{if(!Array.isArray(x.names)||x.names.length!==4||!['dark','light'].includes(x.theme))throw Error('Preferências inválidas');prefs={...prefs,channel:x.channel==='beta'?'beta':'stable',names:x.names.map(n=>String(n).trim().slice(0,40)),theme:x.theme};savePrefs();return prefs});handle('deck:health',()=>health);handle('deck:farm-snapshot',async i=>{const wc=account(i);if(!trusted(wc.getURL()))return null;const raw=await wc.executeJavaScript("document.getElementById('psb08')?.dataset.farmSnapshot||null");if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f)=>{if(!['game','accounts','settings'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
-await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));tray.setToolTip('Smart Deck · Beta 7');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);blocker=powerSaveBlocker.start('prevent-app-suspension');Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting)views.forEach((_,i)=>watch(i))},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
+await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));tray.setToolTip('Smart Deck · Beta 8');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);blocker=powerSaveBlocker.start('prevent-app-suspension');Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting)views.forEach((_,i)=>watch(i))},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
 win.on('hide',()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))});
 });
 

@@ -39,17 +39,25 @@ function preyCost(title,left) {
 }
 
 // Only act on a single, fully labelled, one-unit order in the game's own dialog.
-function orderAllowed(rule,action,lines) {
-  if(!rule.item || !['Comprar','Vender','Anunciar'].includes(action))return false
+function inspectOrder(rule,action,lines) {
+  const blocked=text=>({ok:false,text})
   const buy=rule.kind==='buy'
-  if((!buy&&rule.kind!=='sell')||buy!==(action==='Comprar'))return false
+  if(!rule.item||(!buy&&rule.kind!=='sell')||!Number.isSafeInteger(rule.limit)||rule.limit<1)
+    return blocked('Confira o item e o limite em gemas.')
+  if(buy?action!=='Comprar':!['Vender','Anunciar'].includes(action))
+    return blocked('O botão não corresponde ao tipo de operação escolhido.')
   const entries=lines.split('\n').map(s=>s.trim()).filter(Boolean)
   const field=key=>entries.filter(s=>s.toLowerCase().startsWith(key+':'))
-  const total=field('total')
+  const item=field('item'),qty=field('quantidade'),total=field('total')
+  const missing=['item','quantidade','total'].filter(k=>field(k).length!==1)
+  if(missing.length)return blocked('Campos ausentes ou repetidos na confirmação — '+missing.join(', ')+'.')
+  if(item[0]!=='Item: '+rule.item)return blocked('O nome do item não coincide exatamente com o da regra.')
+  if(qty[0]!=='Quantidade: 1')return blocked('A quantidade precisa ser exatamente 1.')
   const price=Number(/^Total:\s*(\d+)\s+Gemas?$/i.exec(total[0])?.[1])
-  return field('item').length===1 && field('item')[0]==='Item: '+rule.item &&
-    field('quantidade').length===1 && field('quantidade')[0]==='Quantidade: 1' &&
-    total.length===1 && Number.isSafeInteger(price)&&price>0 &&
-    Number.isSafeInteger(rule.limit)&&rule.limit>0&&(buy?price<=rule.limit:price>=rule.limit)
+  if(!Number.isSafeInteger(price)||price<1)return blocked('Total em gemas não reconhecido.')
+  if(buy?price>rule.limit:price<rule.limit)
+    return blocked('Total de '+price+' gemas '+(buy?'acima do máximo':'abaixo do mínimo')+' de '+rule.limit+'.')
+  return {ok:true,text:action+' · '+rule.item+' × 1 · '+price+' gemas. Dentro do limite.'}
 }
-if(typeof module!=='undefined')module.exports={routes,rank,shinyChance,preyCost,orderAllowed}
+function orderAllowed(rule,action,lines){return inspectOrder(rule,action,lines).ok}
+if(typeof module!=='undefined')module.exports={routes,rank,shinyChance,preyCost,orderAllowed,inspectOrder}

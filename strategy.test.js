@@ -37,3 +37,14 @@ test('estimated return from drops',()=>{
   input.drops[0].baseProbability=2
   assert.throws(()=>outland(input))
 })
+test('RMT preview explains each decision and matches the live filter',()=>{
+  const {inspectOrder}=require('./strategy')
+  const rule={kind:'buy',limit:7,item:'Boss Token'}
+  const base='Item: Boss Token\nQuantidade: 1\nTotal: 7 Gemas'
+  for(const [lines,reason] of [[base,/Dentro/],[base.replace('7','8'),/acima/],[base.replace('Boss','Other'),/nome/],[base.replace('1','2'),/quantidade/],[base+'\nTotal: 6 Gemas',/repetidos/]]){
+    const result=inspectOrder(rule,'Comprar',lines)
+    assert.match(result.text,reason)
+    assert.equal(result.ok,lines===base)
+    assert.equal(result.ok,orderAllowed(rule,'Comprar',lines))
+  }
+})

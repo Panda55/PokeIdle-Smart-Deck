@@ -45,8 +45,8 @@ planPanel.innerHTML=`
 <select id="bonus"><option>spawn</option><option>captura</option><option>dano</option><option>defesa</option></select>
 <input id="item" hidden placeholder="Nome exato do item">
 <input id="limit" type="number" min="1" placeholder="Limite">
-<button id="arm">Ativar regra</button><button id="cancel">Cancelar regra</button></div>
-<output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary></details>`
+<button id="preview" hidden>Testar sem gastar</button><button id="arm">Ativar regra</button><button id="cancel">Cancelar regra</button></div>
+<output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary></details>`
 $('settings').append(planPanel)
 const sections=document.createElement('nav')
 sections.id='sections'
@@ -80,6 +80,7 @@ for(const [key,label] of [['splitX','Largura à esquerda'],['splitY','Altura sup
   $('dividers').append(l)
 }
 async function loadPlan(){
+  resetPreview()
   ruleSeq++;$('ruleState').textContent='';$('arm').disabled=false;$('cancel').disabled=false
   measurement=null
   $('rates').textContent=$('region').value=$('kills').value=''
@@ -113,13 +114,37 @@ $('den').oninput=$('tries').oninput=()=>{
     $('chance').textContent=p.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:6})
   }catch(e){$('chance').textContent=e.message}
 }
+let previewSeq=0
+function resetPreview(){
+  previewSeq++
+  $('previewResult').textContent=''
+  $('previewResult').removeAttribute('data-state')
+}
+for(const id of ['item','limit'])$(id).addEventListener('input',resetPreview)
+$('preview').onclick=async()=>{
+  resetPreview()
+  const request=previewSeq,i=idx()
+  const rule={kind:$('rule').value,item:$('item').value.trim(),limit:$('limit').valueAsNumber}
+  try{
+    const check=await deck.strategy(i,'preview',rule)
+    if(request!==previewSeq||i!==idx())return
+    $('previewResult').dataset.state=check.ok?'pass':'block'
+    $('previewResult').textContent=new Date().toLocaleTimeString('pt-BR')+' · '+(check.ok?'Compatível':'Bloqueado')+' — '+check.text+' Nenhum clique enviado pelo teste.'
+  }catch(e){
+    if(request===previewSeq&&i===idx())$('previewResult').textContent=e.message
+  }
+}
 $('rule').onchange=()=>{
+  resetPreview()
+  $('preview').hidden=$('rule').value==='prey'
+  $('arm').textContent=$('preview').hidden?'Ativar regra':'Ativar ordem real'
   $('bonus').hidden=$('rule').value!=='prey'
   $('item').hidden=!$('bonus').hidden
   $('limit').value=''
 }
 let ruleSeq=0
 function presentRule(result){
+  $('preview').disabled=result.running
   $('ruleState').textContent=result.text
   $('arm').disabled=result.running
   $('cancel').disabled=!result.running
@@ -137,6 +162,7 @@ for(const action of ['arm','cancel'])$(action).onclick=async()=>{
   const i=idx(),kind=$('rule').value,limit=$('limit').valueAsNumber
   const item=kind==='prey'?$('bonus').value:$('item').value.trim()
   const seq=++ruleSeq
+  resetPreview()
   $('ruleMsg').textContent=''
   $(action).disabled=true
   try{

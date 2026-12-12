@@ -64,6 +64,11 @@ function ruleStatus(){
   return {running:true,text:label+' '+armed.left+' · '+armed.item+' · '+seconds+' s — '+ruleNote}
 }
 host.strategy=(action,data)=>{
+  if(action==='preview'){
+    if(armed)throw Error('Cancele a regra ativa antes de testar.')
+    const {ok,text}=inspectMarket(data)
+    return {ok,text}
+  }
   if(action==='ruleStatus')return ruleStatus()
   if(action==='read')return {...plan,sample:sample(),remaining:armed?.left??null}
   if(action==='catchOn'||action==='catchOff'){
@@ -96,6 +101,20 @@ host.strategy=(action,data)=>{
     log('Regra temporária ativada por até 5 min');return ruleStatus()
   }
 }
+function inspectMarket(rule){
+  const blocked=text=>({ok:false,text})
+  const buttons=[...document.querySelectorAll('button#cm-confirmar.cm-publicar')].filter(visible)
+  if(!buttons.length)return blocked('Não encontrei o botão final. Abra uma ordem de uma unidade no RMT e deixe a confirmação aberta.')
+  if(buttons.length>1)return blocked('Mais de uma confirmação visível. Deixe apenas uma aberta.')
+  const b=buttons[0]
+  const dialog=b.closest('[role="dialog"],dialog,.cm-modal,.cm-confirmar')
+  if(!dialog)return blocked('Botão encontrado, mas o formato da janela não foi reconhecido.')
+  if(b.closest('.cm-retido')||dialog.querySelector('.cm-retido'))return blocked('O Mercado sinalizou uma retenção.')
+  if(b.disabled||b.getAttribute('aria-disabled')==='true')return blocked('O botão de confirmação está desabilitado no jogo.')
+  if(dialog.querySelector('input:enabled,select:enabled,textarea:enabled'))return blocked('Ainda há campos editáveis. A regra exige uma revisão final sem campos abertos.')
+  const result=inspectOrder(rule,b.innerText.trim(),dialog.innerText)
+  return result.ok?{...result,button:b}:result
+}
 function ruleTick(){
   if(!armed)return
   if(Date.now()>armed.until){endRule('Regra expirada');return}
@@ -119,15 +138,9 @@ function ruleTick(){
     click(b,gen)
     return
   }
-  const buttons=[...document.querySelectorAll('button#cm-confirmar.cm-publicar')].filter(visible)
-  const b=buttons[0],dialog=b?.closest('[role="dialog"],dialog,.cm-modal,.cm-confirmar')
-  ruleNote='Aguardando confirmação de uma unidade no Mercado.'
-  if(buttons.length!==1||!dialog||b.disabled||b.closest('.cm-retido')||
-     dialog.querySelector('.cm-retido,input:enabled,select:enabled,textarea:enabled'))return
-  if(!orderAllowed(armed,b.innerText.trim(),dialog.innerText)){
-    ruleNote='Dados incompletos ou divergentes. Confira item, quantidade, ação e total.'
-    return
-  }
+  const check=inspectMarket(armed)
+  if(!check.ok){ruleNote=check.text;return}
+  const b=check.button
   armed=null
   click(b,gen)
   endRule('Confirmação enviada uma vez. Confira o histórico do Mercado.')
@@ -264,5 +277,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 7 carregado')
+log('Smart Deck 1.5 beta 8 carregado')
 })();

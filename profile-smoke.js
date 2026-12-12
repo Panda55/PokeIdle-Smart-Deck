@@ -27,6 +27,20 @@ app.whenReady().then(async()=>{
   const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
   await wc.executeJavaScript('(()=>{'+script+'\n})()')
   const rule={kind:'buy',item:'Boss Token',limit:7}
+  await wc.executeJavaScript(`(()=>{
+    const el=document.createElement('section')
+    el.setAttribute('role','dialog')
+    el.id='test-order'
+    el.innerHTML='<div>Item: Boss Token</div><div>Quantidade: 1</div><div>Total: 7 Gemas</div><button class="cm-publicar" id="cm-confirmar">Comprar</button>'
+    document.body.append(el)
+    window.testOrders=0
+    el.querySelector('button').onclick=()=>window.testOrders++
+  })()`)
+  assert.equal((await invokeRule(wc,'preview',rule)).value.ok,true)
+  assert.equal((await invokeRule(wc,'preview',{...rule,limit:6})).value.ok,false)
+  assert.equal((await invokeRule(wc,'ruleStatus',{})).value.running,false)
+  assert.equal(await wc.executeJavaScript('window.testOrders'),0)
+  await wc.executeJavaScript("document.getElementById('test-order').remove()")
   const result=await invokeRule(wc,'arm',rule)
   assert.equal(result.value.running,true)
   assert.match(result.value.text,/Boss Token/)
