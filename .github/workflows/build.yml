@@ -5,10 +5,12 @@ on:
     branches:
       - develop/v1.3
       - develop/v1.4
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -48,3 +50,19 @@ jobs:
             dist/latest.yml
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publicar release da tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag diferente da versao do pacote" }
+          $files = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -match '^(latest|beta)\.yml$' } | ForEach-Object { $_.FullName })
+          if (-not ($files | Where-Object { $_ -match '\.exe$' })) { throw "Instalador ausente" }
+          if (-not ($files | Where-Object { $_ -match '(latest|beta)\.yml$' })) { throw "Metadados ausentes" }
+          $flags = @('--verify-tag', '--generate-notes')
+          if ($version.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME @files @flags
+          if ($LASTEXITCODE -ne 0) { throw "Falha na publicacao" }
