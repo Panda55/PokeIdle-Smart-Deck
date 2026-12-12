@@ -1,0 +1,49 @@
+name: Smart Deck - Windows Build
+
+on:
+  push:
+    branches:
+      - develop/v1.3
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Baixar codigo-fonte
+        uses: actions/checkout@v6
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Validar JavaScript
+        run: |
+          node --check main.js
+          node --check bot.js
+          node --check preload.js
+          node --check ui.js
+
+      - name: Compilar instalador Windows
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Disponibilizar instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartDeck-Windows-x64
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 30
