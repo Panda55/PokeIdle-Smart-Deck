@@ -40,13 +40,13 @@ planPanel.innerHTML=`
 <output id="chance"></output>
 <p>Estimativa para encontros independentes com taxa constante, sem garantia de captura.</p>
 </details><details open><summary>Prey e Mercado</summary>
-<p>Ative a conta e deixe a tela correspondente aberta. Por até 5 minutos, caça e captura ficam suspensas. Prey procura o bônus na primeira cartela e reserva o custo antes de cada clique. Mercado confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
+<p>Abra a tela correspondente no jogo. A regra funciona sem ativar o Auto Hunt. Por até 5 minutos, caça e captura ficam suspensas. Prey procura o bônus na primeira cartela e reserva o custo antes de cada clique. O Mercado não busca ofertas. Confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
 <div class="bar"><select id="rule"><option value="prey">Prey · orçamento em Coins</option><option value="buy">Compra · máximo em gemas</option><option value="sell">Venda · mínimo em gemas</option></select>
 <select id="bonus"><option>spawn</option><option>captura</option><option>dano</option><option>defesa</option></select>
 <input id="item" hidden placeholder="Nome exato do item">
 <input id="limit" type="number" min="1" placeholder="Limite">
 <button id="arm">Ativar regra</button><button id="cancel">Cancelar regra</button></div>
-<output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary></details>`
+<output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary></details>`
 $('settings').append(planPanel)
 const sections=document.createElement('nav')
 sections.id='sections'
@@ -62,6 +62,7 @@ function showSection(selected){
   })
   planPanel.hidden=selected===0||selected===5
   if(!planPanel.hidden)planPanel.children[selected-1].open=true
+  if(selected===3)refreshRule()
 }
 groups.forEach(([name],i)=>sections.append(button(name,()=>showSection(i))))
 $('status').after(sections)
@@ -79,6 +80,7 @@ for(const [key,label] of [['splitX','Largura à esquerda'],['splitY','Altura sup
   $('dividers').append(l)
 }
 async function loadPlan(){
+  ruleSeq++;$('ruleState').textContent='';$('arm').disabled=false;$('cancel').disabled=false
   measurement=null
   $('rates').textContent=$('region').value=$('kills').value=''
   for(const key of ['net','drop','expected'])$(key).value='0'
@@ -91,7 +93,7 @@ async function loadPlan(){
     $('routes').value=data.table
     $('goal').value=data.mode
     $('savePlan').disabled=false
-    $('ruleMsg').textContent=data.remaining===null?'Sem regra ativa':'Regra ativa · limite restante '+data.remaining
+    refreshRule()
   }catch(e){if(i===idx())$('planMsg').textContent=e.message}
 }
 $('account').addEventListener('change',loadPlan)
@@ -116,13 +118,33 @@ $('rule').onchange=()=>{
   $('item').hidden=!$('bonus').hidden
   $('limit').value=''
 }
+let ruleSeq=0
+function presentRule(result){
+  $('ruleState').textContent=result.text
+  $('arm').disabled=result.running
+  $('cancel').disabled=!result.running
+}
+async function refreshRule(){
+  if(page!=='settings'||document.hidden||!$('rule').getClientRects().length)return
+  const i=idx(),seq=++ruleSeq
+  try{
+    const result=await deck.strategy(i,'ruleStatus')
+    if(i===idx()&&seq===ruleSeq)presentRule(result)
+  }catch(e){if(i===idx()&&seq===ruleSeq)$('ruleState').textContent=e.message}
+}
+setInterval(refreshRule,2000)
 for(const action of ['arm','cancel'])$(action).onclick=async()=>{
   const i=idx(),kind=$('rule').value,limit=$('limit').valueAsNumber
   const item=kind==='prey'?$('bonus').value:$('item').value.trim()
+  const seq=++ruleSeq
+  $('ruleMsg').textContent=''
+  $(action).disabled=true
   try{
-    await deck.strategy(i,action,{kind,limit,item})
-    if(i===idx())$('ruleMsg').textContent=action==='arm'?'Regra ativa por até 5 min':'Regra cancelada'
-  }catch(e){if(i===idx())$('ruleMsg').textContent=e.message}
+    const result=await deck.strategy(i,action,{kind,limit,item})
+    if(i===idx()&&seq===ruleSeq)presentRule(result)
+  }catch(e){
+    if(i===idx()){$('ruleMsg').textContent=e.message;refreshRule()}
+  }
 }
 const captureStates={
   running:'Auto Catch ligado', disabled:'Auto Catch desligado', paused:'Tudo pausado',

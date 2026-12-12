@@ -51,7 +51,20 @@ function sample(){
 }
 let plan={mode:'xp',table:''}, armed=null, nextRule=0
 try {plan=JSON.parse(localStorage.getItem('deck15.plan'))||plan}catch{}
+let ruleNote='Sem regra ativa'
+function endRule(note){
+  armed=null
+  ruleNote=note
+  log(note)
+}
+function ruleStatus(){
+  if(!armed)return {running:false,text:ruleNote}
+  const seconds=Math.max(0,Math.ceil((armed.until-Date.now())/1000))
+  const label=armed.kind==='prey'?'Prey · saldo em Coins':armed.kind==='buy'?'Compra · máximo em gemas':'Venda · mínimo em gemas'
+  return {running:true,text:label+' '+armed.left+' · '+armed.item+' · '+seconds+' s — '+ruleNote}
+}
 host.strategy=(action,data)=>{
+  if(action==='ruleStatus')return ruleStatus()
   if(action==='read')return {...plan,sample:sample(),remaining:armed?.left??null}
   if(action==='catchOn'||action==='catchOff'){
     if(armed||busy)throw Error('Aguarde a ação em andamento')
@@ -63,7 +76,7 @@ host.strategy=(action,data)=>{
     tick()
     return
   }
-  if(action==='cancel'){armed=null;return}
+  if(action==='cancel'){if(armed)endRule('Regra cancelada');return ruleStatus()}
   if(action==='plan'){
     if(busy)throw Error('Aguarde a análise terminar')
     routes(data.table)
@@ -75,14 +88,17 @@ host.strategy=(action,data)=>{
   }
   if(action==='arm'){
     if(armed)throw Error('Cancele a regra anterior antes de ativar outra')
-    if(!active||busy)throw Error('Ative a conta e aguarde o fim da viagem')
+    if(busy)throw Error('Aguarde o fim da análise ou viagem.')
+    if(paused)throw Error('A conta está em pausa geral. Retome a conta antes de ativar uma regra.')
+    nextRule=0
+    ruleNote=data.kind==='prey'?'Abra a primeira cartela.':'Abra a confirmação de uma unidade no Mercado.'
     armed={...data,left:data.limit,until:Date.now()+300000}
-    log('Regra temporária ativada por até 5 min')
+    log('Regra temporária ativada por até 5 min');return ruleStatus()
   }
 }
 function ruleTick(){
   if(!armed)return
-  if(Date.now()>armed.until){armed=null;log('Regra expirada');return}
+  if(Date.now()>armed.until){endRule('Regra expirada');return}
   if(Date.now()<nextRule)return
   nextRule=Date.now()+3000
   if(armed.kind==='prey'){
@@ -90,27 +106,31 @@ function ruleTick(){
     if(!visible(card)||card.classList.contains('bloqueada'))return
     const selected=card.querySelectorAll('.pry-c-bonus.on')
     if(selected.length!==1)return
-    if(selected[0].dataset.bonus===armed.item){armed=null;log('Bônus alvo atingido');return}
+    if(selected[0].dataset.bonus===armed.item){endRule('Bônus alvo atingido');return}
     const buttons=[...card.querySelectorAll('button.pry-re')].filter(b=>visible(b)&&b.title.startsWith('Roletar só Bônus'))
     if(buttons.length!==1||buttons[0].disabled)return
     const b=buttons[0],cost=preyCost(b.title,armed.left)
-    if(!cost){armed=null;log('Prey parado por preço ou orçamento');return}
+    if(!cost){endRule('Prey parado por preço ou orçamento');return}
     if(cost<=(armed.previous||0))return
     armed.previous=cost
     armed.left-=cost
     log('Prey reservado '+cost+' Coins. Saldo do limite '+armed.left)
-    if(!armed.left)armed=null
+    if(!armed.left)endRule('Orçamento reservado por completo')
     click(b,gen)
     return
   }
   const buttons=[...document.querySelectorAll('button#cm-confirmar.cm-publicar')].filter(visible)
   const b=buttons[0],dialog=b?.closest('[role="dialog"],dialog,.cm-modal,.cm-confirmar')
+  ruleNote='Aguardando confirmação de uma unidade no Mercado.'
   if(buttons.length!==1||!dialog||b.disabled||b.closest('.cm-retido')||
      dialog.querySelector('.cm-retido,input:enabled,select:enabled,textarea:enabled'))return
-  if(!orderAllowed(armed,b.innerText.trim(),dialog.innerText))return
+  if(!orderAllowed(armed,b.innerText.trim(),dialog.innerText)){
+    ruleNote='Dados incompletos ou divergentes. Confira item, quantidade, ação e total.'
+    return
+  }
   armed=null
   click(b,gen)
-  log('Confirmação enviada uma vez. Confira o histórico do Mercado.')
+  endRule('Confirmação enviada uma vez. Confira o histórico do Mercado.')
 }
 async function analyze(g){
   check(g)
@@ -150,7 +170,7 @@ function pause(value){
 $('capture').addEventListener('change',()=>{if($('capture').checked)setReason('');$('status').textContent=statusText()})
 const catching=()=>!paused&&$('capture').checked
 $('start').onclick=()=>{pause(false);active=true;next=0;$('status').textContent=statusText();log('Automações ativadas')}
-$('stop').onclick=()=>{pause(true);armed=null;active=false;gen++;$('status').textContent=statusText();log('Tudo pausado')}
+$('stop').onclick=()=>{pause(true);if(armed)endRule("Regra interrompida pela pausa geral");active=false;gen++;$('status').textContent=statusText();log('Tudo pausado')}
 $('scan').onclick=()=>run(false)
 let list=null, queued=false
 function tryCatch(){
@@ -174,7 +194,7 @@ function tick(){
       list=target
       if(list)catchObserver.observe(list,{childList:true,subtree:true})
     }
-    if(active&&!busy&&armed)ruleTick()
+    if(!paused&&!busy&&armed)ruleTick()
     else tryCatch()
     const rates=sample()
     const captureOn=catching()&&!busy&&!armed
@@ -182,9 +202,9 @@ function tick(){
     $('current').textContent='Atual: '+current()
     $('status').textContent=statusText()
     if(active&&!busy&&!armed&&$('auto').checked&&Date.now()>=next)run(true)
-  }catch(e){armed=null;active=false;pause(true);gen++;log(e.message)}
+  }catch(e){if(armed)endRule("Regra interrompida. Confira o histórico.");active=false;pause(true);gen++;log(e.message)}
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 4 carregado')
+log('Smart Deck 1.5 beta 5 carregado')
 })();

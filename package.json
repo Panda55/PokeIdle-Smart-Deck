@@ -1,6 +1,6 @@
 {
   "name": "pokeidle-smart-deck",
-  "version": "1.5.0-beta.4",
+  "version": "1.5.0-beta.5",
   "description": "PokeIdle Smart Deck",
   "author": "Smart Deck",
   "main": "main.js",
@@ -28,7 +28,8 @@
       "farm-math.js",
       "profile.js",
       "icon.png",
-      "brand.webp"
+      "brand.webp",
+      "rule-bridge.js"
     ],
     "win": {
       "target": "nsis",

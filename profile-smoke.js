@@ -21,6 +21,20 @@ app.whenReady().then(async()=>{
     if(process.argv.includes('--write'))await w.webContents.executeJavaScript('localStorage.setItem("demo","'+i+'")')
     else assert.equal(await w.webContents.executeJavaScript('localStorage.getItem("demo")'),String(i))
   }
+  // Regression for isolated market activation.
+  const {invokeRule}=require('./rule-bridge')
+  const wc=windows[0].webContents
+  const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
+  await wc.executeJavaScript('(()=>{'+script+'\n})()')
+  const rule={kind:'buy',item:'Boss Token',limit:7}
+  const result=await invokeRule(wc,'arm',rule)
+  assert.equal(result.value.running,true)
+  assert.match(result.value.text,/Boss Token/)
+  assert.equal((await invokeRule(wc,'read',{})).value.remaining,7)
+  const duplicate=await invokeRule(wc,'arm',rule)
+  assert.equal(duplicate.ok,false)
+  assert.match(duplicate.message,/Cancele/)
+  assert.equal((await invokeRule(wc,'cancel',{})).value.running,false)
   await flushProfiles(windows.map(w=>w.webContents.session))
   server.close()
   app.quit()
