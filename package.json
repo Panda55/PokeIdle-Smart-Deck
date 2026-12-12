@@ -1,21 +1,21 @@
 {
   "name": "pokeidle-smart-deck",
-  "version": "1.4.1",
+  "version": "1.5.0-beta.1",
   "description": "PokeIdle Smart Deck",
   "author": "Smart Deck",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --check main.js && node --check bot.js && node --check preload.js && node --check ui.js"
+    "test": "node --check main.js && node --check bot.js && node --check preload.js && node --check ui.js && node --test strategy.test.js"
   },
   "devDependencies": {
     "electron": "39.8.10",
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "local.smartdeck.pokeidle",
-    "productName": "PokeIdle Smart Deck",
+    "appId": "local.smartdeck.pokeidle.beta",
+    "productName": "PokeIdle Smart Deck Beta",
     "files": [
       "main.js",
       "bot.js",
@@ -23,7 +23,8 @@
       "preload.js",
       "index.html",
       "style.css",
-      "ui.js"
+      "ui.js",
+      "strategy.js"
     ],
     "win": {
       "target": "nsis"
@@ -36,10 +37,12 @@
       {
         "provider": "github",
         "owner": "Panda55",
-        "repo": "PokeIdle-Smart-Deck"
+        "repo": "PokeIdle-Smart-Deck",
+        "channel": "beta"
       }
     ],
-    "artifactName": "PokeIdle-Smart-Deck-Setup-${version}.${ext}"
+    "artifactName": "PokeIdle-Smart-Deck-Setup-${version}.${ext}",
+    "executableName": "SmartDeckBeta"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"

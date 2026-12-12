@@ -5,6 +5,7 @@ on:
     branches:
       - develop/v1.3
       - develop/v1.4
+      - develop/v1.5
     tags:
       - 'v*'
   workflow_dispatch:
@@ -36,6 +37,7 @@ jobs:
           node --check bot.js
           node --check preload.js
           node --check ui.js
+          npm test
 
       - name: Compilar instalador Windows
         run: npx electron-builder --win nsis --x64 --publish never
@@ -48,6 +50,7 @@ jobs:
             dist/*.exe
             dist/*.blockmap
             dist/latest.yml
+            dist/beta.yml
           if-no-files-found: error
           retention-days: 30
 

@@ -3,3 +3,8 @@
 body.light{background:#eef1f7;color:#20283a}body.light header,body.light article{background:#fff;border-color:#cbd5e1}body.light button,body.light select,body.light input{background:#e2e8f0;color:#20283a}body.light strong,body.light #status,body.light pre,body.light #message{color:#35425d}body.light button.selected{background:#c4b5fd}body{overflow:auto}header{padding:0 12px}header nav{flex-wrap:nowrap}header button{padding:8px 10px}
 
 #visualBar{height:38px;display:flex;align-items:center;gap:8px;padding:0 8px;overflow-x:auto;white-space:nowrap;background:#181e2e;font-size:12px}#visualBar label{display:flex;align-items:center;gap:4px}#visualBar input,#visualBar select,#visualBar button{padding:3px 5px;font-size:12px}#visualBar input[type=number]{width:54px}body.light #visualBar{background:#fff}header{overflow-x:auto;white-space:nowrap}#visualBar input[type=checkbox]{width:14px;height:14px}
+#plan textarea{display:block;width:100%;background:#101521;color:#eee;border:1px solid #58668a;padding:12px;margin:12px 0;border-radius:8px}
+#plan input{max-width:190px}
+#plan output{display:block;padding:10px 0;font-weight:600}
+#plan p{line-height:1.5}
+#accounts pre{white-space:pre-wrap}

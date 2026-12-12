@@ -1,10 +1,10 @@
-const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Capture F2P'],['cd','Intervalo (s)',2,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt XP'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){e.min=min;e.max=max;e.required=true}l.append(e);$(i<5?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('settings').hidden=p!=='settings';$('title').textContent=p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings')await read()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar'],['stop','Pausar'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;a.append(h,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs()}),health,button('Abrir jogo / login',()=>go('game',i)),button('Settings',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)));$('accounts').append(a)}go('game').catch(e=>msg(e.message));
+const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Capture F2P'],['cd','Intervalo (s)',2,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){e.min=min;e.max=max;e.required=true}l.append(e);$(i<5?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('settings').hidden=p!=='settings';$('title').textContent=p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings'){await read();loadPlan()}else if(p==='accounts')dashboard()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar'],['stop','Pausar'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;a.append(h,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs()}),health,button('Abrir jogo / login',()=>go('game',i)),button('Settings',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)));$('accounts').append(a)}go('game').catch(e=>msg(e.message));
 
 let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark'};function applyPrefs(){$('updateChannel').value=prefs.channel||'stable';document.body.classList.toggle('light',prefs.theme==='light');prefs.names.forEach((n,i)=>{$('name'+i).textContent=n;$('rename'+i).value=n;$('account').options[i].textContent=n;$('focus').options[i+1].textContent=n})}deck.prefs().then(x=>{prefs=x;applyPrefs()}).catch(e=>msg(e.message));$('appearance').onclick=async()=>{try{prefs.theme=prefs.theme==='dark'?'light':'dark';await deck.preferences(prefs);applyPrefs()}catch(e){msg(e.message)}};async function healthRefresh(){try{const h=await deck.health();h.forEach((x,i)=>{$('health'+i).textContent=x.state})}catch{}}setInterval(()=>{if(page==='accounts')healthRefresh()},5000);healthRefresh();
 
-$('updateCheck').onclick=async()=>{try{const r=await deck.updateCheck();if(r.available&&confirm(r.status+' — baixar agora?')){await deck.updateDownload();const d=await deck.updateStatus();if(d.ready&&confirm('Instalar e reiniciar agora?'))await deck.updateInstall();else alert(d.status)}else alert(r.status)}catch(e){alert(e.message)}};
+$('updateCheck').onclick=async()=>{try{const d=await deck.updateCheck();if(d.ready){if(confirm('Instalar a atualização beta e reiniciar?'))await deck.updateInstall()}else alert(d.status)}catch(e){msg(e.message)}};
 
-let visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};function syncVisual(){$('visualMode').value=visualPrefs.mode;$('visualGap').value=visualPrefs.gap;$('visualAuto').checked=visualPrefs.auto;$('visualZoom').value=visualPrefs.zoom[Math.max(0,Number($('visualAccount').value))];$('visualZoom').disabled=visualPrefs.auto}async function saveVisual(){try{visualPrefs=await deck.visual(visualPrefs);syncVisual()}catch(e){msg(e.message)}}deck.prefs().then(x=>{if(x.visual)visualPrefs=x.visual;syncVisual()});$('visualMode').onchange=()=>{visualPrefs.mode=$('visualMode').value;saveVisual()};$('visualGap').onchange=()=>{visualPrefs.gap=Number($('visualGap').value);saveVisual()};$('visualAuto').onchange=()=>{visualPrefs.auto=$('visualAuto').checked;saveVisual()};$('visualAccount').onchange=syncVisual;$('visualZoom').onchange=()=>{const i=Number($('visualAccount').value),z=Number($('visualZoom').value);if(i<0)visualPrefs.zoom.fill(z);else visualPrefs.zoom[i]=z;saveVisual()};$('visualReset').onclick=()=>{visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};saveVisual()};$('visualFull').onclick=()=>deck.fullscreen().catch(e=>msg(e.message));
+let visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};function syncVisual(){syncSplits();$('visualMode').value=visualPrefs.mode;$('visualGap').value=visualPrefs.gap;$('visualAuto').checked=visualPrefs.auto;$('visualZoom').value=visualPrefs.zoom[Math.max(0,Number($('visualAccount').value))];$('visualZoom').disabled=visualPrefs.auto}async function saveVisual(){try{visualPrefs=await deck.visual(visualPrefs);syncVisual()}catch(e){msg(e.message)}}deck.prefs().then(x=>{if(x.visual)visualPrefs=x.visual;syncVisual()});$('visualMode').onchange=()=>{visualPrefs.mode=$('visualMode').value;saveVisual()};$('visualGap').onchange=()=>{visualPrefs.gap=Number($('visualGap').value);saveVisual()};$('visualAuto').onchange=()=>{visualPrefs.auto=$('visualAuto').checked;saveVisual()};$('visualAccount').onchange=syncVisual;$('visualZoom').onchange=()=>{const i=Number($('visualAccount').value),z=Number($('visualZoom').value);if(i<0)visualPrefs.zoom.fill(z);else visualPrefs.zoom[i]=z;saveVisual()};$('visualReset').onclick=()=>{visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};saveVisual()};$('visualFull').onclick=()=>deck.fullscreen().catch(e=>msg(e.message));
 
 $('updateChannel').onchange=async()=>{try{prefs.channel=$('updateChannel').value;prefs=await deck.preferences(prefs);applyPrefs()}catch(e){alert(e.message)}};
 
@@ -12,3 +12,96 @@ const farmPanel=document.createElement('article');const farmTitle=document.creat
 let farmReading=false;
 async function refreshFarm(){if(page!=='settings'||farmReading)return;farmReading=true;const i=idx();try{const x=await deck.farmSnapshot(i);if(i!==idx()||page!=='settings')return;farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(x.busy?'Processando':x.active?'Ativo':'Pausado'),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
 setInterval(refreshFarm,3000);$('account').addEventListener('change',()=>{farmText.textContent='Aguardando dados da conta';refreshFarm()});
+
+const planPanel=document.createElement('article')
+planPanel.id='plan'
+planPanel.innerHTML=`
+<h2>Rotas por conta</h2>
+<p>Uma hunt liberada por linha, incluindo a atual. Use os rendimentos horários medidos para seu time. O híbrido dá peso igual a cada indicador em relação ao melhor valor cadastrado.</p>
+<label>Objetivo <select id="goal"><option value="xp">XP</option><option value="shiny">Shiny</option><option value="outland">Outland · RMT líquido</option><option value="hybrid">Híbrido</option></select></label>
+<p>Região; espécie; nível da hunt; XP/h; shinies esperados/h; gemas líquidas/h</p>
+<textarea id="routes" rows="5" placeholder="kanto;Charmander;20;300000;0,04;0&#10;outland;Ancient Dragonair;150;250000;0,03;2"></textarea>
+<button id="savePlan">Salvar rotas nesta conta</button>
+<output id="planMsg"></output>
+<h2>Chance de pelo menos um shiny</h2>
+<div class="bar"><label>1 em <input id="den" type="number" min="1"></label><label>Encontros <input id="tries" type="number" min="0"></label></div>
+<output id="chance"></output>
+<p>Estimativa para encontros independentes com taxa constante, sem garantia de captura.</p>
+<h2>Prey e Mercado · regra temporária</h2>
+<p>Ative a conta e deixe a tela correspondente aberta. Por até 5 minutos, caça e captura ficam suspensas. Prey procura o bônus na primeira cartela e reserva o custo antes de cada clique. Mercado confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
+<div class="bar"><select id="rule"><option value="prey">Prey · orçamento em Coins</option><option value="buy">Compra · máximo em gemas</option><option value="sell">Venda · mínimo em gemas</option></select>
+<select id="bonus"><option>spawn</option><option>captura</option><option>dano</option><option>defesa</option></select>
+<input id="item" hidden placeholder="Nome exato do item">
+<input id="limit" type="number" min="1" placeholder="Limite">
+<button id="arm">Ativar regra</button><button id="cancel">Cancelar regra</button></div>
+<output id="ruleMsg"></output>`
+$('settings').append(planPanel)
+function syncSplits(){
+  for(const key of ['splitX','splitY'])if($(key))$(key).value=visualPrefs[key]??50
+}
+for(const [key,label] of [['splitX','Largura à esquerda'],['splitY','Altura superior']]){
+  const l=document.createElement('label')
+  l.textContent=label+' · grade (%) '
+  const e=document.createElement('input')
+  Object.assign(e,{type:'range',min:20,max:80,id:key})
+  e.onchange=()=>{visualPrefs[key]=Number(e.value);saveVisual()}
+  l.append(e)
+  planPanel.prepend(l)
+}
+async function loadPlan(){
+  const i=idx()
+  $('routes').value=$('limit').value=$('item').value=$('planMsg').textContent=$('ruleMsg').textContent=''
+  $('savePlan').disabled=true
+  try{
+    const data=await deck.strategy(i,'read')
+    if(i!==idx())return
+    $('routes').value=data.table
+    $('goal').value=data.mode
+    $('savePlan').disabled=false
+    $('ruleMsg').textContent=data.remaining===null?'Sem regra ativa':'Regra ativa · limite restante '+data.remaining
+  }catch(e){if(i===idx())$('planMsg').textContent=e.message}
+}
+$('account').addEventListener('change',loadPlan)
+$('refresh').addEventListener('click',loadPlan)
+$('savePlan').onclick=async()=>{
+  const i=idx()
+  try{
+    const table=$('routes').value
+    const count=routes(table).length
+    await deck.strategy(i,'plan',{table,mode:$('goal').value})
+    if(i===idx())$('planMsg').textContent=count+' rotas salvas'
+  }catch(e){if(i===idx())$('planMsg').textContent=e.message}
+}
+$('den').oninput=$('tries').oninput=()=>{
+  try{
+    const p=shinyChance($('den').valueAsNumber,$('tries').valueAsNumber)
+    $('chance').textContent=p.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:6})
+  }catch(e){$('chance').textContent=e.message}
+}
+$('rule').onchange=()=>{
+  $('bonus').hidden=$('rule').value!=='prey'
+  $('item').hidden=!$('bonus').hidden
+  $('limit').value=''
+}
+for(const action of ['arm','cancel'])$(action).onclick=async()=>{
+  const i=idx(),kind=$('rule').value,limit=$('limit').valueAsNumber
+  const item=kind==='prey'?$('bonus').value:$('item').value.trim()
+  try{
+    await deck.strategy(i,action,{kind,limit,item})
+    if(i===idx())$('ruleMsg').textContent=action==='arm'?'Regra ativa por até 5 min':'Regra cancelada'
+  }catch(e){if(i===idx())$('ruleMsg').textContent=e.message}
+}
+async function dashboard(){
+  if(page!=='accounts'||document.hidden)return
+  await Promise.all([0,1,2,3].map(async i=>{
+    const node=$('farm'+i)
+    const x=await deck.farmSnapshot(i).catch(()=>null)
+    node.textContent=x?[x.hunt,x.busy?'Em viagem':x.active?'Ativo':'Pausado',x.captureClicks+' cliques · '+x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):'Aguardando o jogo'
+  }))
+}
+for(let i=0;i<4;i++){
+  const node=document.createElement('pre')
+  node.id='farm'+i
+  $('health'+i).after(node)
+}
+setInterval(dashboard,5000)
