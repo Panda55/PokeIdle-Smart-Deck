@@ -8,3 +8,9 @@ body.light{background:#eef1f7;color:#20283a}body.light header,body.light article
 #plan output{display:block;padding:10px 0;font-weight:600}
 #plan p{line-height:1.5}
 #accounts pre{white-space:pre-wrap}
+.offSection,[hidden]{display:none!important}
+#sections{margin:18px 0;gap:6px}
+#sections button[aria-pressed=true]{background:#6741bc;color:white;border-color:#ad91ff}
+#plan>details>summary{font-weight:650;font-size:18px;margin-bottom:18px;cursor:pointer}
+#dividers label{display:flex;justify-content:space-between;max-width:480px;padding:12px 0}
+#form p{font-size:13px;line-height:1.5}
