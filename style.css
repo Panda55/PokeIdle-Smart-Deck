@@ -14,3 +14,20 @@ body.light{background:#eef1f7;color:#20283a}body.light header,body.light article
 #plan>details>summary{font-weight:650;font-size:18px;margin-bottom:18px;cursor:pointer}
 #dividers label{display:flex;justify-content:space-between;max-width:480px;padding:12px 0}
 #form p{font-size:13px;line-height:1.5}
+header strong,.brandPanel{display:flex;align-items:center;gap:10px}
+header strong small{font-size:12px;padding:4px 7px;border-radius:6px;background:#392878;color:#eee8ff}
+.brandPanel{grid-column:1/-1;background:linear-gradient(105deg,#291b54,#1d213d);border:1px solid #58429d;border-radius:16px;padding:12px 20px;gap:22px;color:#d5cfee}
+.brandPanel img{width:98px}
+.brandPanel h2{color:white;margin-bottom:6px}
+.captureState{display:inline-block;border-radius:12px;background:#493728;color:#ffda9f;padding:5px 10px;font-size:13px}
+.captureState[data-live=true]{background:#173e39;color:#97f7d1}
+#accounts article{margin:0;min-width:0}
+#accounts button{margin:4px 4px 4px 0;font-size:14px}
+#accounts button[id^=catch]{background:#593bad;color:white}
+#accounts pre{line-height:1.7;font:14px/1.8 system-ui}
+button:disabled{opacity:.55;cursor:default}
+@media(max-width:930px){#accounts{grid-template-columns:1fr}}
+#accounts summary{cursor:pointer;font-size:13px;margin-top:12px;color:#b9acef}
+body.light #accounts summary{color:#5637a1}
+#accounts h2{margin-bottom:6px}
+#accounts p[id^=health]{font-size:13px;margin:4px 0 10px}

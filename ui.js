@@ -1,4 +1,6 @@
-const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['cd','Intervalo (s)',2,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){e.min=min;e.max=max;e.required=true}l.append(e);$(i<5?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('settings').hidden=p!=='settings';$('title').textContent=p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings'){await read();loadPlan()}else if(p==='accounts')dashboard()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar automações'],['stop','Pausar tudo'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;a.append(h,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs()}),health,button('Abrir jogo / login',()=>go('game',i)),button('Settings',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)));$('accounts').append(a)}go('game').catch(e=>msg(e.message));
+const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['cd','Intervalo (s)',2,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){e.min=min;e.max=max;e.required=true}l.append(e);$(i<5?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;msg('');$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('settings').hidden=p!=='settings';$('title').textContent=p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings'){await read();loadPlan()}else if(p==='accounts')dashboard()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar automações'],['stop','Pausar tudo'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;const edit=document.createElement('details'),summary=document.createElement('summary')
+summary.textContent='Editar nome e ajuda de login'
+edit.append(summary,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs();edit.open=false}));a.append(h,health,button('Abrir jogo / login',()=>go('game',i)),button('Configurações',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)),edit);$('accounts').append(a)}go('game').catch(e=>msg(e.message));
 
 let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark'};function applyPrefs(){$('updateChannel').value=prefs.channel||'stable';document.body.classList.toggle('light',prefs.theme==='light');prefs.names.forEach((n,i)=>{$('name'+i).textContent=n;$('rename'+i).value=n;$('account').options[i].textContent=n;$('focus').options[i+1].textContent=n})}deck.prefs().then(x=>{prefs=x;applyPrefs()}).catch(e=>msg(e.message));$('appearance').onclick=async()=>{try{prefs.theme=prefs.theme==='dark'?'light':'dark';await deck.preferences(prefs);applyPrefs()}catch(e){msg(e.message)}};async function healthRefresh(){try{const h=await deck.health();h.forEach((x,i)=>{$('health'+i).textContent=x.state})}catch{}}setInterval(()=>{if(page==='accounts')healthRefresh()},5000);healthRefresh();
 
@@ -10,7 +12,7 @@ $('updateChannel').onchange=async()=>{try{prefs.channel=$('updateChannel').value
 
 const farmPanel=document.createElement('article');const farmTitle=document.createElement('h2');farmTitle.textContent='Telemetria de farm';const farmText=document.createElement('pre');farmPanel.append(farmTitle,farmText);$('settings').append(farmPanel);
 let farmReading=false;
-async function refreshFarm(){if(page!=='settings'||farmReading)return;farmReading=true;const i=idx();try{const x=await deck.farmSnapshot(i);if(i!==idx()||page!=='settings')return;farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(x.busy?'Processando':x.captureOn?'Auto Catch ligado':x.active?'Auto Catch pausado · demais ativas':'Pausado'),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
+async function refreshFarm(){if(page!=='settings'||farmReading)return;farmReading=true;const i=idx();try{const x=await deck.farmSnapshot(i);if(i!==idx()||page!=='settings')return;farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
 setInterval(refreshFarm,3000);$('account').addEventListener('change',()=>{farmText.textContent='Aguardando dados da conta';refreshFarm()});
 
 const planPanel=document.createElement('article')
@@ -122,21 +124,52 @@ for(const action of ['arm','cancel'])$(action).onclick=async()=>{
     if(i===idx())$('ruleMsg').textContent=action==='arm'?'Regra ativa por até 5 min':'Regra cancelada'
   }catch(e){if(i===idx())$('ruleMsg').textContent=e.message}
 }
+const captureStates={
+  running:'Auto Catch ligado', disabled:'Auto Catch desligado', paused:'Tudo pausado',
+  rule:'Prey ou Mercado em andamento',travel:'Analisando hunt ou viajando',
+  shiny:'Pausa de segurança · shiny',beast:'Pausa de segurança · Beast Ball',
+  error:'Falha na captura · confira a atividade'
+}
+function rateSummary(x){
+  const fmt=n=>n.toLocaleString('pt-BR')
+  return x.kills>0?fmt(x.xp)+' XP/h · '+fmt(x.kills)+' abates/h':'Medindo XP e abates…'
+}
+let dashboardBusy=false
 async function dashboard(){
-  if(page!=='accounts'||document.hidden)return
-  await Promise.all([0,1,2,3].map(async i=>{
-    const node=$('farm'+i)
-    const x=await deck.farmSnapshot(i).catch(()=>null)
-    node.textContent=x?[x.hunt,x.busy?'Em viagem':x.captureOn?'Auto Catch ligado':x.active?'Auto Catch pausado · demais ativas':'Pausado',x.captureClicks+' cliques · '+x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):'Aguardando o jogo'
-  }))
+  if(page!=='accounts'||document.hidden||dashboardBusy)return
+  dashboardBusy=true
+  try{
+    await Promise.all([0,1,2,3].map(async i=>{
+      const node=$('farm'+i),state=$('state'+i)
+      const x=await deck.farmSnapshot(i).catch(()=>null)
+      state.textContent=x?captureStates[x.reason]||'Aguardando dados':'Aguardando o jogo'
+      state.dataset.live=String(!!x?.captureOn)
+      node.textContent=x?[x.hunt||'Sem hunt',rateSummary(x),x.captureClicks+' cliques · '+x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):''
+      const toggle=$('catch'+i)
+      toggle.disabled=!x||['rule','travel'].includes(x.reason)
+      toggle.textContent=x?.captureOn?'Pausar Auto Catch':'Retomar Auto Catch'
+      toggle.dataset.action=x?.captureOn?'catchOff':'catchOn'
+    }))
+  }finally{dashboardBusy=false}
 }
 for(let i=0;i<4;i++){
-  const node=document.createElement('pre')
+  const node=document.createElement('pre'),state=document.createElement('span')
   node.id='farm'+i
-  $('health'+i).after(node)
+  state.id='state'+i
+  state.className='captureState'
+  const toggle=button('Auto Catch',async()=>{
+    const action=toggle.dataset.action
+    toggle.disabled=true
+    try{
+      await deck.strategy(i,action)
+      await dashboard()
+    }finally{toggle.disabled=false}
+  })
+  toggle.id='catch'+i
+  toggle.disabled=true
+  $('health'+i).after(state,node,toggle)
 }
-setInterval(dashboard,5000)
-
+setInterval(dashboard,3000)
 let measurement=null
 $('measure').onclick=async()=>{
   const i=idx()
