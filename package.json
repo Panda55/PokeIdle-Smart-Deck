@@ -1,13 +1,13 @@
 {
   "name": "pokeidle-smart-deck",
-  "version": "1.5.0-beta.1",
+  "version": "1.5.0-beta.2",
   "description": "PokeIdle Smart Deck",
   "author": "Smart Deck",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --check main.js && node --check bot.js && node --check preload.js && node --check ui.js && node --test strategy.test.js"
+    "test": "node --check main.js && node --check bot.js && node --check preload.js && node --check ui.js && node --test strategy.test.js profile.test.js"
   },
   "devDependencies": {
     "electron": "39.8.10",
@@ -25,7 +25,8 @@
       "style.css",
       "ui.js",
       "strategy.js",
-      "farm-math.js"
+      "farm-math.js",
+      "profile.js"
     ],
     "win": {
       "target": "nsis"

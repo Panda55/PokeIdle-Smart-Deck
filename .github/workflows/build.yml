@@ -39,6 +39,14 @@ jobs:
           node --check ui.js
           npm test
 
+      - name: Verificar quatro perfis entre reinicializações
+        shell: pwsh
+        run: |
+          node node_modules/electron/cli.js profile-smoke.js --write
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao gravar" }
+          node node_modules/electron/cli.js profile-smoke.js --read
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao reabrir" }
+
       - name: Compilar instalador Windows
         run: npx electron-builder --win nsis --x64 --publish never
 
@@ -82,3 +90,17 @@ jobs:
           if ($version.Contains('-')) { $flags += '--prerelease' }
           gh release create $env:GITHUB_REF_NAME @files @flags
           if ($LASTEXITCODE -ne 0) { throw "Falha na publicacao" }
+
+      - name: Publicar apenas a beta 2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.event.head_commit.message == 'Publish v1.5.0-beta.2 with graceful profile shutdown'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          if ($version -ne '1.5.0-beta.2') { throw "Versao inesperada" }
+          $exe = "dist/PokeIdle-Smart-Deck-Setup-$version.exe"
+          $hash = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe).Path)))
+          if (!(Select-String -SimpleMatch $hash dist/beta.yml)) { throw "SHA512 invalido" }
+          gh release create "v$version" "$exe" "$exe.blockmap" dist/beta.yml dist/SHA256.txt --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Smart Deck $version" --notes "Melhora a gravação dos quatro perfis ao sair e evita abrir duas instâncias da beta. Não altera a versão estável. Sessões expiradas exigem novo login."
+          if ($LASTEXITCODE -ne 0) { throw "Erro ao publicar beta" }

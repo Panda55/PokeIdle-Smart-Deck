@@ -1,0 +1,27 @@
+// Two separate Electron launches on a clean Windows runner, local fixtures only.
+const {app, BrowserWindow}=require('electron')
+const path=require('node:path')
+const fs=require('node:fs')
+const http=require('node:http')
+const assert=require('node:assert/strict')
+const {flushProfiles}=require('./profile')
+const dir=path.join(process.env.RUNNER_TEMP,'deck-test-'+process.env.GITHUB_RUN_ID)
+fs.mkdirSync(dir,{recursive:true})
+app.setPath('userData',dir)
+app.setPath('sessionData',dir)
+const server=http.createServer((req,res)=>res.end('<html>Test</html>'))
+const windows=[]
+app.whenReady().then(async()=>{
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(31843,'127.0.0.1',resolve))
+  for(let i=1;i<=4;i++){
+    const w=new BrowserWindow({show:false,webPreferences:{partition:'persist:smartdeck-'+i}})
+    windows.push(w)
+    assert.ok(w.webContents.session.isPersistent())
+    await w.loadURL('http://127.0.0.1:31843/')
+    if(process.argv.includes('--write'))await w.webContents.executeJavaScript('localStorage.setItem("demo","'+i+'")')
+    else assert.equal(await w.webContents.executeJavaScript('localStorage.getItem("demo")'),String(i))
+  }
+  await flushProfiles(windows.map(w=>w.webContents.session))
+  server.close()
+  app.quit()
+}).catch(e=>{console.error(e);app.exit(1)})
