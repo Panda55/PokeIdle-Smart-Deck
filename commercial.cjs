@@ -14,9 +14,10 @@ function config(origin,rehearsal){
   }
 }
 if(require.main===module){
-  const test=process.argv.includes('--rehearsal')
+  const rehearsal=process.argv.includes('--rehearsal')
+  const test=rehearsal||process.argv.includes('--sandbox')
   if(!test&&(!process.env.CSC_LINK||!process.env.CSC_KEY_PASSWORD))throw Error('Configure o certificado de assinatura no ambiente de compilação.')
-  const pub=test?'https://qa.invalid':process.env.BILLING_ORIGIN
+  const pub=rehearsal?'https://qa.invalid':process.env.BILLING_ORIGIN
   build({targets:Platform.WINDOWS.createTarget('nsis',require('electron-builder').Arch.x64),publish:'never',config:config(pub,test)}).catch(e=>{console.error(e.message);process.exitCode=1})
 }
 module.exports={config}

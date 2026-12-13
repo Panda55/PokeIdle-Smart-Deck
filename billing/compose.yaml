@@ -1,0 +1,14 @@
+services:
+  billing:
+    build: .
+    env_file: ${DECK_ENV_FILE:?configure DECK_ENV_FILE outside the repository}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - subscriptions:/data
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  subscriptions: {}

@@ -3,10 +3,12 @@ const {BrowserWindow,ipcMain,safeStorage,shell,dialog}=require('electron')
 const path=require('node:path')
 const {service,deviceSecret,allowedLink,monitorSubscription}=require('./subscription')
 module.exports=async function activate(dir,origin,test,expire){
-  const check=service(origin,deviceSecret(dir,safeStorage))
+  const secret=deviceSecret(dir,safeStorage)
+  const supportCode=require('node:crypto').createHash('sha256').update(secret).digest('hex')
+  const check=service(origin,secret)
   let pending=false,gate=null,current=null
   async function read(action){
-    const data=await check(action)
+    const data=await check(action,current?.priceCents)
     if(data.live!==!test)throw Error('Ambiente de cobrança divergente')
     current=data
     return data
@@ -35,7 +37,7 @@ module.exports=async function activate(dir,origin,test,expire){
           else await open(action)
           const {state,priceCents,store,serviceEmail,manageable,live}=current
           if(state==='active'){gate.hide();resolve(true)}
-          return {state,priceCents,store,serviceEmail,manageable,live}
+          return {state,priceCents,store,serviceEmail,manageable,live,detail:current.detail,supportCode,revoked:!!current.revoked}
         }catch{return null}
       })
       gate.once('closed',()=>{ipcMain.removeHandler('subscription:gate');resolve(false)})

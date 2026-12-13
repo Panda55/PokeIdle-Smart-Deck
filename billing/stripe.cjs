@@ -52,7 +52,7 @@ function stripe({key,price,origin,live},request=fetch){
       subscription=c.subscription
     }
     const sub=await api('subscriptions/'+encodeURIComponent(subscription)+'?expand[]=latest_invoice')
-    const status=decide(sub,row.device,price,live)
+    const status=decide(sub,row.previous_device||row.device,price,live)
     if(status.state==='inactive')throw Error('Assinatura divergente')
     return {...status,customer:sub.customer,subscription}
   }

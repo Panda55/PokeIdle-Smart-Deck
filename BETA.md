@@ -1,14 +1,17 @@
-# Smart Deck 1.5.0-beta.1 para Windows x64
+# Smart Deck 1.5.0-beta.12 · Windows x64
 
-Use o artefato SmartDeck-Windows-x64 do último build bem-sucedido da branch develop/v1.5. Extraia o ZIP e instale o EXE em uma pasta própria. Encerre a estável pela bandeja antes de conectar as contas. A beta tem perfil próprio e exige login inicial. As quatro partições persistem entre aberturas da beta. Não copie cookies. O servidor pode expirar uma sessão.
+Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
 
-## Roteiro de teste
+## Instalação e primeiros minutos
 
-1. Abra Contas, entre em uma conta e reinicie pelo menu da bandeja para verificar a sessão. Confira depois as demais contas sem ultrapassar quatro por pessoa e por rede. Em Configurações, ajuste a largura e altura da grade.
-2. Escolha uma conta e deixe uma hunt rodar por mais de um minuto. Abra Configurações, Rotas, Medir a hunt atual. Informe a região como no mapa, em letras minúsculas. Registre ao menos duas hunts liberadas, incluindo a atual. Para Outland use outland. Revise o XP medido antes de salvar. Se o histórico for refeito pelo jogo, a medição pode contar linhas repetidas. Atualize a tabela ao mudar de time ou de bônus.
-3. Para RMT, informe a chance efetiva de um drop e o preço líquido unitário em gemas. Para vários drops, some os valores líquidos por hora na última coluna. O modo híbrido normaliza os três indicadores pelos máximos cadastrados. Teste primeiro Analisar hunt. Ative Auto Hunt, salve e clique em Ativar para viajar. Confira o destino no painel Contas.
-4. Para Prey, abra a primeira cartela já rolada e escolha o bônus e orçamento de Coins em Configurações. A regra termina ao atingir o alvo, esgotar o limite, pausar ou expirar em cinco minutos. Uma nova tentativa exige aumento de custo visível. A regra não compra cartelas nem usa diamantes.
-5. O Mercado é experimental. A regra só pode confirmar uma ordem unitária já preparada com item, quantidade e total em gemas legíveis no diálogo. Não procura ofertas nem preenche anúncios. Mantenha as regras desligadas até validar o formato da tela real. Nenhum depósito ou saque é automatizado.
-6. Beta auto verifica e baixa atualizações do canal beta ao iniciar e a cada seis horas. A instalação exige confirmação no botão de atualização. O canal depende de releases beta no GitHub, separadas dos artefatos do Actions.
+1. Compare o SHA256 do instalador com o valor de SHA256.txt. No PowerShell, use Get-FileHash com o caminho do EXE. A beta de avaliação não tem assinatura Authenticode. Não desative as proteções do Windows.
+2. Abra Contas, entre em uma conta pelo login do jogo e confira o estoque. O Auto Catch vem ligado e pode gastar bolas. O botão Pausar todas interrompe as automações do Deck. Aguarde a confirmação das quatro janelas.
+3. Em Configurações, escolha a conta, ajuste a captura e salve. Para retomar depois da pausa geral, use Retomar Auto Catch na conta desejada. Use Ativar automações apenas se também quiser executar as rotas habilitadas.
+4. Em Rotas, cadastre a hunt atual e as alternativas liberadas. Confira a recomendação antes de ligar o Auto Hunt. Atualize os rendimentos quando mudar de time ou de bônus. O rendimento em gemas é informado por você.
+5. Na beta, Prey e Mercado são experimentais e podem gastar recursos. Testar sem gastar apenas verifica uma ordem unitária já aberta. Na edição mensal o botão de execução de ordens reais e as rolagens de Prey ficam desativados.
 
-Para testar o código, execute npm test com Node 22. O instalador não é assinado. Não desative proteções do Windows. Não publique diagnósticos brutos nem informações de contas nos issues.
+## Operação
+
+Use Ctrl + Shift + G para reorganizar janelas ausentes. O horário do último clique comprova uma tentativa, sem garantir captura. Segundo plano permite apagar o monitor. O computador precisa permanecer acordado. Fechar a janela mantém o Deck na bandeja. Para encerrar, selecione Sair.
+
+Se a conexão cair, abra Contas e confira a situação de cada sessão. Após reconexão, valide as pausas e regras antes de retomar. A sessão pode expirar por decisão do jogo. Em Ajuda, gere o diagnóstico somente se precisar dele e revise antes de compartilhar. Ele não inclui credenciais nem conversa do jogo.

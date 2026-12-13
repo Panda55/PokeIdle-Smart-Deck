@@ -55,3 +55,6 @@ body.light #accounts summary{color:#5637a1}
 #reportNote{display:block;margin-top:8px;font-size:14px}
 @media(max-width:900px){#help .columns{grid-template-columns:1fr}}
 #token{width:100%;font:15px monospace;border-radius:8px;padding:10px;background:#0d1424;color:white}
+#policyText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:12px 0}
+#supportCode{width:100%;font-family:monospace}
+summary{cursor:pointer}

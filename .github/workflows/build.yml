@@ -63,6 +63,9 @@ jobs:
           (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File dist/SHA256.txt -Encoding ascii
           Copy-Item BETA.md dist/
 
+      - name: Conferir conteúdo da beta
+        run: node package-check.cjs dist
+
       - name: Disponibilizar instalador
         uses: actions/upload-artifact@v4
         with:
@@ -79,3 +82,16 @@ jobs:
 
       - name: Ensaiar empacotamento mensal sem cobrança real
         run: node commercial.cjs --rehearsal
+
+      - name: Conferir conteúdo da versão mensal
+        run: node package-check.cjs dist-qa
+
+  billing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validar servidor isolado com dados fictícios
+        run: |
+          docker build -t smartdeck-test billing
+          docker run --rm --network none --read-only --tmpfs /data:uid=1000,gid=1000 -v "$PWD/billing/container-test.cjs:/srv/check.cjs:ro" smartdeck-test node check.cjs

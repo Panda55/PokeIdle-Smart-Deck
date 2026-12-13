@@ -4,8 +4,9 @@
 <p>Uma instalação para até quatro contas. Inclui captura automática, rotas configuráveis e painel de desempenho. O Mercado apenas confere ordens. Não inclui compra e venda automáticas nem rolagens de Prey.</p>
 <h2 id="price"></h2>
 <p>Renovação mensal automática até o cancelamento. A ativação requer internet. O pagamento é feito no navegador pelo provedor. Não informe dados de cartão ou do jogo ao suporte.</p>
-<p id="result" role="status">Consultando sua assinatura…</p>
-<div class="bar"><button id="start" hidden>Assinar</button><button id="status">Verificar assinatura</button><button id="manage" hidden>Gerenciar ou cancelar</button></div>
 <p id="seller"></p>
-<small>O servidor recebe um código aleatório desta instalação e consulta o estado da cobrança. Não recebe o login nem o histórico do jogo. Para trocar de PC ou reinstalar após apagar o perfil, fale com o suporte antes de pagar novamente.</small>
+<details id="policies"><summary>Fornecedor, contrato, privacidade e reembolso</summary><div id="policyText"></div></details>
+<p id="result"  role="status">Consultando sua assinatura…</p>
+<div class="bar"><button id="start" hidden>Assinar</button><button id="status">Verificar assinatura</button><button id="manage" hidden>Gerenciar ou cancelar</button></div>
+<small>O servidor recebe um código aleatório desta instalação e consulta o estado da cobrança. Não recebe o login nem o histórico do jogo. Para trocar de PC ou reinstalar após apagar o perfil, fale com o suporte antes de pagar novamente.</small><details><summary>Troquei de computador</summary><p>Envie o código abaixo ao suporte com o número do pedido. Nunca envie o arquivo de ativação.</p><input readonly id="supportCode" aria-label="Código de suporte"></details>
 </article></main><script src="activate.js"></script></body></html>

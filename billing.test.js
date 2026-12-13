@@ -15,7 +15,7 @@ test('paid monthly plans only, no trial or payment-pending access',()=>{
 })
 test('local checkout, duplicate prevention, payment, portal and expiry',async t=>{
  let state='pending',charges=0
- const provider={
+ const provider={plan:async()=>1000,
   start:async()=>({id:'session'+(++charges),url:'https://checkout.stripe.com/session'}),
   inspect:async()=>state==='pending'?{state,url:'https://checkout.stripe.com/session'}:{state,customer:'secret',subscription:'sub',until:Date.now()+20000},
   manage:async()=> 'https://billing.stripe.com/session'
@@ -23,7 +23,7 @@ test('local checkout, duplicate prevention, payment, portal and expiry',async t=
  const server=createServer({provider,priceCents:1000,file:':memory:',live:false})
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  t.after(()=>server.close())
- const post=async(path,key='a'.repeat(64))=>fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+key}})
+ const post=async(path,key='a'.repeat(64))=>fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{method:'POST',headers:{'X-Deck-Amount':'1000',Authorization:'Bearer '+key}})
  assert.equal((await post('status','bad')).status,401)
  const read=async(...args)=>(await post(...args)).json()
  assert.equal((await read('status')).state,'inactive')
@@ -40,4 +40,25 @@ test('local checkout, duplicate prevention, payment, portal and expiry',async t=
  await read('start');assert.equal(charges,1)
  state='expired'
  assert.equal((await read('status')).state,'expired')
+})
+test('transfers retire old devices and preserve the provider reference',()=>{
+  const {DatabaseSync}=require('node:sqlite')
+  const {transfer}=require('./billing/transfer.cjs')
+  const db=new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE accounts(device TEXT PRIMARY KEY,subscription TEXT,previous_device TEXT);CREATE TABLE revoked(device TEXT PRIMARY KEY)')
+  const a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64)
+  db.prepare('INSERT INTO accounts VALUES (?,?,NULL)').run(a,'sub_TEST')
+  transfer(db,'sub_TEST',b)
+  transfer(db,'sub_TEST',c)
+  assert.equal(db.prepare('SELECT previous_device FROM accounts WHERE device=?').get(c).previous_device,a)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM revoked').get().n,2)
+  assert.throws(()=>transfer(db,'sub_TEST',c))
+  db.close()
+})
+test('live billing requires seller details and complete commercial terms',()=>{
+ const {config}=require('./billing/config.cjs')
+ const e={BILLING_MODE:'live',STORE_NAME:'Store',SUPPORT_EMAIL:'support@example.invalid',BILLING_ORIGIN:'https://example.invalid',DB_PATH:'test'}
+ assert.throws(()=>config(e))
+ assert.equal(config({...e,BILLING_MODE:'test'}).live,false)
+ assert.equal(config({...e,SELLER_REGISTRATION:'test',SELLER_ADDRESS:'test',STORE_TERMS:'test',STORE_PRIVACY:'test',STORE_RETURNS:'test'}).live,true)
 })

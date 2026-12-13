@@ -2,11 +2,12 @@
 const http=require('node:http')
 const crypto=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
-function createServer({file,provider,priceCents,store,serviceEmail,live}){
+function createServer({file,provider,priceCents,store,serviceEmail,live,detail}){
   const db=new DatabaseSync(file)
-  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS accounts(device TEXT PRIMARY KEY,nonce TEXT UNIQUE NOT NULL,checkout TEXT UNIQUE,subscription TEXT UNIQUE)')
+  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS accounts(device TEXT PRIMARY KEY,nonce TEXT UNIQUE NOT NULL,checkout TEXT UNIQUE,subscription TEXT UNIQUE, previous_device TEXT); CREATE TABLE IF NOT EXISTS revoked(device TEXT PRIMARY KEY)')
+  if(!db.prepare('PRAGMA table_info(accounts)').all().some(c=>c.name==='previous_device'))db.exec('ALTER TABLE accounts ADD COLUMN previous_device TEXT')
   const read=db.prepare('SELECT * FROM accounts WHERE device=?')
-  const save=db.prepare('INSERT INTO accounts(device,nonce,checkout,subscription) VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET nonce=excluded.nonce,checkout=excluded.checkout,subscription=excluded.subscription')
+  const save=db.prepare('INSERT INTO accounts(device,nonce,checkout,subscription) VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET nonce=excluded.nonce,checkout=excluded.checkout,subscription=excluded.subscription,previous_device=NULL')
   const locks=new Set(),rates=new Map()
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
@@ -33,16 +34,19 @@ function createServer({file,provider,priceCents,store,serviceEmail,live}){
     if(++rate.count>20||locks.has(id))return send({},429)
     locks.add(id)
     try{
+      if(db.prepare('SELECT 1 FROM revoked WHERE device=?').get(id))return send({state:'expired',store,serviceEmail,priceCents,live,revoked:true})
       let row=read.get(id)
       const data=row?await provider.inspect(row):{state:'inactive'}
+      if(db.prepare('SELECT 1 FROM revoked WHERE device=?').get(id))return send({state:'expired',store,serviceEmail,priceCents,live,revoked:true})
       const {state,until,cancels,customer,subscription}=data
       if(subscription&&subscription!==row?.subscription)save.run(id,row.nonce,row.checkout,subscription)
-      const reply={state,until,cancels,store,serviceEmail,priceCents,live,manageable:!!customer}
+      const reply={state,until,cancels,store,serviceEmail,priceCents,live,manageable:!!customer,detail}
       if(req.url==='/api/manage'){
         if(!customer)return send({},409)
         return send({...reply,url:await provider.manage(customer)})
       }
       if(req.url==='/api/start'){
+        if(req.headers['x-deck-amount']!==String(priceCents)||await provider.plan()!==priceCents)return send({},409)
         if(data.url&&state==='pending')return send({...reply,url:data.url})
         if(!['inactive','expired'].includes(state))return send(reply)
         const nonce=row&&!row.checkout?row.nonce:crypto.randomUUID()
@@ -60,10 +64,8 @@ function createServer({file,provider,priceCents,store,serviceEmail,live}){
 }
 if(require.main===module){
   const e=process.env
-  const live=e.BILLING_MODE==='live'
-  const origin=e.BILLING_ORIGIN
-  if(!['live','test'].includes(e.BILLING_MODE)||!origin?.startsWith('https://')||new URL(origin).origin!==origin||!e.STORE_NAME||!e.SUPPORT_EMAIL?.includes('@')||!e.DB_PATH)throw Error('Configuração da loja incompleta')
+  const {live,origin,detail}=require('./config.cjs').config(e)
   const provider=require('./stripe.cjs').stripe({key:e.STRIPE_SECRET_KEY,price:e.STRIPE_PRICE_ID,live,origin})
-  provider.plan().then(priceCents=>createServer({file:e.DB_PATH,provider,live,priceCents,store:e.STORE_NAME,serviceEmail:e.SUPPORT_EMAIL}).listen(Number(e.PORT||8080),e.BIND_HOST||'127.0.0.1')).catch(()=>{console.error('Verifique o preço mensal, modo e acesso ao provedor.');process.exitCode=1})
+  provider.plan().then(priceCents=>createServer({file:e.DB_PATH,provider,live,priceCents,store:e.STORE_NAME,serviceEmail:e.SUPPORT_EMAIL,detail}).listen(Number(e.PORT||8080),e.BIND_HOST||'127.0.0.1')).catch(()=>{console.error('Verifique o preço mensal, modo e acesso ao provedor.');process.exitCode=1})
 }
 module.exports={createServer}
