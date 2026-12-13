@@ -38,11 +38,13 @@ function measure(){
     if(current()!==hunt||meter.update!==update)return
     const redraw=records.some(r=>r.target!==node||r.removedNodes.length)
     const added=records.flatMap(r=>Array.from(r.addedNodes))
-    const inserted=added.filter(n=>!seen.has(n))
+    const inserted=[...new Set(added.filter(n=>!seen.has(n)))]
     for(const n of inserted)seen.add(n)
     const next=redraw?read(node.childNodes):read(inserted)
-    const replaced=records.some(r=>r.target!==node)||
-      (redraw&&added.length>=node.childNodes.length)
+    // A burst may rotate every row before the observer runs. Individual
+    // insertions alongside retained siblings are distinct even at equal XP.
+    const replaced=records.some(r=>r.target!==node||
+      (r.removedNodes.length&&!r.previousSibling&&!r.nextSibling))
     const fresh=replaced?rewardDelta(previous,next):redraw?read(inserted):next
     previous=redraw?next:previous.concat(next)
     if(fresh.length)update(Date.now(),fresh)

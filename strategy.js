@@ -92,7 +92,7 @@ function xpWindow(start){
     if(now<last||now-last>15000){start=now;buckets.clear();pairs=[]}
     last=now
     const second=Math.floor(now/1000)
-    const first=Math.max(start,(second-299)*1000)
+    const first=Math.max(start,now-300000)
     for(const key of buckets.keys()){
       if(key>=second-299)break
       buckets.delete(key)

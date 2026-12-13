@@ -81,6 +81,8 @@ app.whenReady().then(async()=>{
   const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
   await wc.executeJavaScript('(()=>{'+script+'\n})()')
   // Exercise reward collection, full log redraw and adaptive selection without network.
+  const burst=await wc.executeJavaScript('('+loadHunt.toString()+')(10)')
+  assert.deepEqual(burst,[1200,144000,null,1200,144000,null])
   const huntResult=await wc.executeJavaScript(`(async()=>{
     const host=document.getElementById('psb08')
     const original=Date.now
@@ -166,3 +168,40 @@ app.whenReady().then(async()=>{
   server.close()
   app.quit()
 }).catch(e=>{console.error(e);app.exit(1)})
+
+async function loadHunt(value){
+  const original=Date.now
+  let now=original()
+  Date.now=()=>now
+  const hud=document.createElement('div'),log=document.createElement('div')
+  hud.id='hud-hunt'
+  hud.textContent='A · nível 10'
+  log.id='hud-log'
+  document.body.append(hud,log)
+  const read=()=>document.getElementById('psb08').strategy('read').sample
+  try{
+    read()
+    const results=[]
+    for(let round=0;round<2;round++){
+      for(let i=0;i<300;i++){
+        now+=1000
+        for(let j=0;j<4;j++){
+          const row=document.createElement('div')
+          row.textContent='A derrotado! +10 xp treinador, +'+value+' xp pokemon'
+          log.prepend(row)
+          if(log.children.length>4)log.lastChild.remove()
+        }
+        await Promise.resolve()
+        if(i%10===0){
+          log.innerHTML=log.innerHTML
+          await Promise.resolve()
+        }
+        read()
+      }
+      results.push(read()?.count,read()?.xp)
+      now+=30000
+      results.push(read())
+    }
+    return results
+  }finally{Date.now=original;hud.remove();log.remove()}
+}
