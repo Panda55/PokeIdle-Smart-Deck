@@ -2,8 +2,8 @@ const {checkPage,assess}=require('./monitor')
 const {app,BrowserWindow,WebContentsView,Tray,Menu,nativeImage,powerSaveBlocker,powerMonitor,ipcMain,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const metadata=require('./package.json')
-const pro=metadata.edition==='individual'
-const betaDir=path.join(app.getPath('appData'),metadata.testEdition?'Smart Deck QA':pro?'Smart Deck Individual':'PokeIdle Smart Deck Beta');fs.mkdirSync(betaDir,{recursive:true});app.setPath('userData',betaDir);app.setPath('sessionData',betaDir);
+const pro=metadata.edition==='monthly'
+const betaDir=path.join(app.getPath('appData'),metadata.testEdition?'Smart Deck QA':pro?'Smart Deck Mensal':'PokeIdle Smart Deck Beta');fs.mkdirSync(betaDir,{recursive:true});app.setPath('userData',betaDir);app.setPath('sessionData',betaDir);
 const bot='const previewOnly='+JSON.stringify(pro)+';\n'+fs.readFileSync(path.join(__dirname,'strategy.js'),'utf8')+'\n;'+fs.readFileSync(path.join(__dirname,'bot.js'),'utf8'),url='https://pokeidle.io/app';
 const {autoUpdater}=require('electron-updater');
 let updateState={status:'Aguardando',ready:false};
@@ -30,7 +30,7 @@ autoUpdater.on('update-available',i=>{updateState={status:'Disponível: '+i.vers
 autoUpdater.on('update-not-available',()=>{updateState={status:'Versão atualizada',ready:false}});
 autoUpdater.on('download-progress',i=>{updateState={status:'Baixando '+Math.round(i.percent)+'%',ready:false}});
 autoUpdater.on('update-downloaded',()=>{updateState={status:'Pronta para instalar',ready:true}});
-let win,tray,quitting=false,page='game',focus=-1;const views=[],health=[],pending=new Set();let prefs={background:true,names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark',channel:'beta',visual:{splitX:50,splitY:50,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true}};const prefPath=()=>path.join(app.getPath('userData'),'deck-preferences.json');function savePrefs(){safety.savePrefs(prefPath(),prefs)}
+let membership,win,tray,quitting=false,page='game',focus=-1;const views=[],health=[],pending=new Set();let prefs={background:true,names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark',channel:'beta',visual:{splitX:50,splitY:50,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true}};const prefPath=()=>path.join(app.getPath('userData'),'deck-preferences.json');function savePrefs(){safety.savePrefs(prefPath(),prefs)}
 const origin=u=>{try{return new URL(u).origin}catch{return ''}};
 const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
@@ -54,7 +54,7 @@ async function stopEverywhere(){
 }
 function setupSupport(){
   handle('deck:stop-all',stopEverywhere)
-  handle('deck:edition',()=>pro?'individual':'beta')
+  handle('deck:edition',()=>pro?'monthly':'beta')
   handle('deck:report',()=>safety.diagnostics(app.getVersion(),health,views,background.held()))
 }
 function account(i){if(!Number.isInteger(i)||i<0||i>=views.length)throw Error('Conta inválida');return views[i].webContents}
@@ -85,6 +85,7 @@ const sessions=new Set()
 const saveProfiles=()=>flushProfiles(sessions)
 let installing=false
 const finish=()=>{
+  membership?.stop()
   quitting=true
   clearTimeout(resumeTimer);background.release()
   if(installing)autoUpdater.quitAndInstall()
@@ -145,6 +146,7 @@ function installBackground(){
     clearTimeout(resumeTimer)
     resumeTimer=setTimeout(()=>{
       if(quitting)return
+      if(membership)void membership.poll(true)
       applyBackground()
       redraw()
       health.forEach((h,i)=>{h.fail=0;void watch(i)})
@@ -154,9 +156,20 @@ function installBackground(){
   powerMonitor.on('unlock-screen',resume)
 }
 app.whenReady().then(async()=>{
-  const gate=pro?await require('./activation')(betaDir,metadata.licensePublicKey):true
-  if(!gate){app.quit();return}
-  try{const x=safety.loadPrefs(prefPath());if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual);prefs.background=x.background!==false}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:pro?'Smart Deck Individual':'Smart Deck Beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});if(gate!==true)gate.destroy();win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+  if(pro){
+    try{
+      membership=await require('./activation')(betaDir,metadata.billingOrigin,metadata.testEdition===true,async()=>{
+        await stopEverywhere()
+        await saveProfiles().catch(()=>{})
+        require('electron').dialog.showErrorBox('Acesso interrompido','Reabra o Smart Deck para verificar sua assinatura. Se já pagou, não pague novamente.')
+        app.quit()
+      })
+    }catch{require('electron').dialog.showErrorBox('Ativação','Não foi possível iniciar a verificação. Confira o acesso ao perfil.')}
+    if(!membership){app.quit();return}
+    handle('deck:manage',()=>membership.manage())
+    handle('deck:subscription',()=>membership.details())
+  }
+  try{const x=safety.loadPrefs(prefPath());if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual);prefs.background=x.background!==false}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:pro?'Smart Deck Mensal':'Smart Deck Beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});membership?.gate?.destroy();win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:!prefs.background}});views.push(v);trackProfile(v.webContents);
 v.webContents.session.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false))
 v.webContents.session.setPermissionCheckHandler(()=>false)

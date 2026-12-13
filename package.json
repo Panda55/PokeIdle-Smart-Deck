@@ -36,7 +36,7 @@
       "monitor.js",
       "grid.js",
       "safety.js",
-      "licensing.js",
+      "subscription.js",
       "activation-preload.js",
       "activate.js",
       "activation.js",

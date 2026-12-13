@@ -289,11 +289,16 @@ $('stopAll').onclick=async()=>{
 }
 
 deck.edition().then(edition=>{
-  if(edition!=='individual')return
-  $('edition').textContent='Individual'
+  if(edition!=='monthly')return
+  $('edition').textContent='Mensal'
+  $('subscription').hidden=false
+  $('manage').onclick=()=>deck.manage()
+  deck.subscription().then(x=>{
+    $('subscriptionInfo').textContent=x.store+' · '+x.support+' · '+(x.cancels?'Acesso até ':'Período pago até ')+new Date(x.until).toLocaleDateString('pt-BR')
+  })
   $('updateChannel').hidden=$('updateCheck').hidden=true
-  $('updateNotice').textContent='Receba novas versões pelo canal de entrega do vendedor.'
-  $('marketNotice').textContent='O Mercado funciona em modo de leitura. A edição individual não executa compras, vendas ou rolagens de Prey.'
+  $('updateNotice').textContent='O servidor de assinatura recebe um identificador aleatório e verifica o acesso periodicamente. As atualizações são entregues pelo vendedor.'
+  $('marketNotice').textContent='O Mercado funciona em modo de leitura. A edição mensal não executa compras, vendas ou rolagens de Prey.'
   $('marketHeading').textContent='Conferir ordem do Mercado'
   $('sections').children[3].textContent='Mercado'
   $('ruleGuide').textContent='Abra uma confirmação de uma unidade no jogo e confira se a ordem corresponde ao limite. O teste não envia cliques nem busca ofertas.'

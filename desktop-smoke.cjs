@@ -4,14 +4,20 @@ const {app,session,BrowserWindow}=require('electron')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const crypto=require('node:crypto')
 const assert=require('node:assert/strict')
-const {issue}=require('./seller.cjs')
+
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'smart-deck-qa-'))
 app.setPath('appData',isolated)
 const pkg=require('./package.json')
-const keys=crypto.generateKeyPairSync('ed25519')
-pkg.edition='individual'
+pkg.edition='monthly'
+pkg.billingOrigin='https://qa.invalid'
 pkg.testEdition=true
-pkg.licensePublicKey=keys.publicKey.export({type:'spki',format:'pem'})
+let paid=false
+const original=global.fetch
+global.fetch=async(url,opts)=>{
+  if(url.origin!==pkg.billingOrigin)return original(url,opts)
+  if(!/^Bearer [a-f0-9]{64}$/.test(opts.headers.Authorization))throw Error('Missing account')
+  return Response.json({live:false,state:paid?'active':'inactive',until:Date.now()+86400000,store:'Test',serviceEmail:'test@example.invalid',priceCents:1000})
+}
 let requests=0
 app.whenReady().then(()=>{
   for(let i=1;i<=4;i++){
@@ -34,14 +40,13 @@ async function waitFor(fn,description){
 const windowFor=file=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/'+file)&&!w.webContents.isLoadingMainFrame())
 async function test(){
   const gate=await waitFor(()=>windowFor('activate.html'),'activation')
-  const id=await gate.webContents.executeJavaScript('window.activation.identity()')
-  assert.equal(await gate.webContents.executeJavaScript("window.activation.enter('bad')"),false)
+  await waitFor(()=>gate.webContents.executeJavaScript("!document.getElementById('start').hidden"),'price')
   assert.equal(requests,0)
-  const token=issue(keys.privateKey,id)
-  await gate.webContents.executeJavaScript('window.activation.enter('+JSON.stringify(token)+')').catch(()=>{})
+  paid=true
+  await gate.webContents.executeJavaScript("document.getElementById('status').click();true")
   const win=await waitFor(()=>windowFor('index.html'),'home')
   const run=js=>win.webContents.executeJavaScript(js)
-  await waitFor(()=>run("document.getElementById('edition').textContent==='Individual'"),'edition')
+  await waitFor(()=>run("document.getElementById('edition').textContent==='Mensal'"),'edition')
   await waitFor(()=>requests>=4,'accounts')
   await delay(1000)
   for(const view of win.contentView.children){

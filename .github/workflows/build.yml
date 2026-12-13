@@ -46,7 +46,7 @@ jobs:
           node node_modules/electron/cli.js profile-smoke.js --read
           if ($LASTEXITCODE -ne 0) { throw "Falha ao reabrir" }
 
-      - name: Testar fluxo completo da edição individual sem internet
+      - name: Testar fluxo completo da edição mensal sem internet
         run: npm run test:desktop
 
       - name: Compilar instalador Windows
@@ -77,5 +77,5 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Ensaiar empacotamento individual com chave descartável
+      - name: Ensaiar empacotamento mensal sem cobrança real
         run: node commercial.cjs --rehearsal

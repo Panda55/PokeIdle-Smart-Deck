@@ -1,9 +1,11 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Ativar Smart Deck</title><link rel="stylesheet" href="style.css"></head>
-<body><main><article><img width="76" src="brand.webp" alt="Smart Deck">
-<h1>Ative sua instalação</h1><p>Envie somente este código ao vendedor após confirmar o pedido. Ele identifica esta instalação e não inclui seus dados do jogo.</p>
-<input readonly id="identity" aria-label="Código da instalação" size="36"><button id="copy">Copiar</button>
-<p><label for="token">Cole a licença individual recebida</label></p>
-<textarea rows="4" id="token" spellcheck="false" maxlength="200"></textarea>
-<p><button id="activate">Validar e abrir</button></p>
-<p role="status" id="result">A validação é local. Não informe senhas ou códigos de login.</p>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Assinatura Smart Deck</title><link rel="stylesheet" href="style.css"></head>
+<body><main><article><img width="74" src="brand.webp" alt="Smart Deck">
+<h1>Smart Deck Mensal</h1>
+<p>Uma instalação para até quatro contas. Inclui captura automática, rotas configuráveis e painel de desempenho. O Mercado apenas confere ordens. Não inclui compra e venda automáticas nem rolagens de Prey.</p>
+<h2 id="price"></h2>
+<p>Renovação mensal automática até o cancelamento. A ativação requer internet. O pagamento é feito no navegador pelo provedor. Não informe dados de cartão ou do jogo ao suporte.</p>
+<p id="result" role="status">Consultando sua assinatura…</p>
+<div class="bar"><button id="start" hidden>Assinar</button><button id="status">Verificar assinatura</button><button id="manage" hidden>Gerenciar ou cancelar</button></div>
+<p id="seller"></p>
+<small>O servidor recebe um código aleatório desta instalação e consulta o estado da cobrança. Não recebe o login nem o histórico do jogo. Para trocar de PC ou reinstalar após apagar o perfil, fale com o suporte antes de pagar novamente.</small>
 </article></main><script src="activate.js"></script></body></html>
