@@ -1,4 +1,4 @@
-const {app,BrowserWindow,WebContentsView,Tray,Menu,nativeImage,powerSaveBlocker,ipcMain,shell}=require('electron');
+const {app,BrowserWindow,WebContentsView,Tray,Menu,nativeImage,powerSaveBlocker,powerMonitor,ipcMain,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const betaDir=path.join(app.getPath('appData'),'PokeIdle Smart Deck Beta');fs.mkdirSync(betaDir,{recursive:true});app.setPath('userData',betaDir);app.setPath('sessionData',betaDir);
 const bot=fs.readFileSync(path.join(__dirname,'strategy.js'),'utf8')+'\n;'+fs.readFileSync(path.join(__dirname,'bot.js'),'utf8'),url='https://pokeidle.io/app';
@@ -26,7 +26,7 @@ autoUpdater.on('update-available',i=>{updateState={status:'Disponível: '+i.vers
 autoUpdater.on('update-not-available',()=>{updateState={status:'Versão atualizada',ready:false}});
 autoUpdater.on('download-progress',i=>{updateState={status:'Baixando '+Math.round(i.percent)+'%',ready:false}});
 autoUpdater.on('update-downloaded',()=>{updateState={status:'Pronta para instalar',ready:true}});
-let win,tray,blocker,quitting=false,page='game',focus=-1;const views=[],health=[],pending=new Set();let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark',channel:'beta',visual:{splitX:50,splitY:50,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true}};const prefPath=()=>path.join(app.getPath('userData'),'deck-preferences.json');function savePrefs(){fs.writeFileSync(prefPath(),JSON.stringify(prefs));}
+let win,tray,quitting=false,page='game',focus=-1;const views=[],health=[],pending=new Set();let prefs={background:true,names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark',channel:'beta',visual:{splitX:50,splitY:50,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true}};const prefPath=()=>path.join(app.getPath('userData'),'deck-preferences.json');function savePrefs(){fs.writeFileSync(prefPath(),JSON.stringify(prefs));}
 const origin=u=>{try{return new URL(u).origin}catch{return ''}};
 const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
@@ -64,7 +64,7 @@ const saveProfiles=()=>flushProfiles(sessions)
 let installing=false
 const finish=()=>{
   quitting=true
-  if(blocker!==undefined)powerSaveBlocker.stop(blocker)
+  clearTimeout(resumeTimer);background.release()
   if(installing)autoUpdater.quitAndInstall()
   else app.quit()
 }
@@ -98,8 +98,40 @@ function trackProfile(wc){
   wc.on('did-finish-load',schedule)
   wc.on('did-navigate-in-page',schedule)
 }
-app.whenReady().then(async()=>{try{const x=JSON.parse(fs.readFileSync(prefPath(),'utf8'));if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual)}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:'PokeIdle Smart Deck v1.5 beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});views.push(v);trackProfile(v.webContents);health.push({state:'Carregando',last:0,fail:0,retry:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-finish-load',()=>{inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
+const background=require('./background').createBackgroundMode(powerSaveBlocker,()=>views.map(v=>v.webContents))
+let resumeTimer
+function applyBackground(){
+  const state=background.apply(prefs.background)
+  if(tray)tray.setToolTip('Smart Deck · '+(state.held?'Farm em segundo plano':'Energia padrão'))
+  return state
+}
+function installBackground(){
+  handle('deck:background',enabled=>{
+    if(enabled!==undefined){
+      if(typeof enabled!=='boolean')throw Error('Opção inválida')
+      prefs.background=enabled
+      savePrefs()
+    }
+    return applyBackground()
+  })
+  applyBackground()
+  powerMonitor.on('suspend',()=>{
+    if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar antes da suspensão'))
+  })
+  const resume=()=>{
+    if(quitting)return
+    clearTimeout(resumeTimer)
+    resumeTimer=setTimeout(()=>{
+      if(quitting)return
+      applyBackground()
+      health.forEach((h,i)=>{h.fail=0;void watch(i)})
+    },3000)
+  }
+  powerMonitor.on('resume',resume)
+  powerMonitor.on('unlock-screen',resume)
+}
+app.whenReady().then(async()=>{try{const x=JSON.parse(fs.readFileSync(prefPath(),'utf8'));if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual);prefs.background=x.background!==false}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:'PokeIdle Smart Deck v1.5 beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:!prefs.background}});views.push(v);trackProfile(v.webContents);health.push({state:'Carregando',last:0,fail:0,retry:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-finish-load',()=>{inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
 handle('deck:update-status',()=>updateState);
 handle('deck:update-check',checkBeta);
 if(app.isPackaged){
@@ -109,7 +141,7 @@ if(app.isPackaged){
 }
 handle('deck:update-install',async()=>{if(!updateState.ready)throw Error('Atualização não baixada');installing=true;await exitSafely()});
 handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('deck:visual',x=>{prefs.visual=visual(x);savePrefs();layout();return prefs.visual});handle('deck:prefs',()=>prefs);handle('deck:preferences',(x)=>{if(!Array.isArray(x.names)||x.names.length!==4||!['dark','light'].includes(x.theme))throw Error('Preferências inválidas');prefs={...prefs,channel:x.channel==='beta'?'beta':'stable',names:x.names.map(n=>String(n).trim().slice(0,40)),theme:x.theme};savePrefs();return prefs});handle('deck:health',()=>health);handle('deck:farm-snapshot',async i=>{const wc=account(i);if(!trusted(wc.getURL()))return null;const raw=await wc.executeJavaScript("document.getElementById('psb08')?.dataset.farmSnapshot||null");if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f)=>{if(!['game','accounts','settings'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
-await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));tray.setToolTip('Smart Deck · Beta 8');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);blocker=powerSaveBlocker.start('prevent-app-suspension');Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting)views.forEach((_,i)=>watch(i))},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
+installBackground();await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
 win.on('hide',()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))});
 });
 

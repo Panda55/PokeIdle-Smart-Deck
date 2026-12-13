@@ -1,4 +1,4 @@
-const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('deck',{updateStatus:()=>ipcRenderer.invoke('deck:update-status'),updateCheck:()=>ipcRenderer.invoke('deck:update-check'),strategy:async(i,a,d)=>{
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('deck',{background:value=>ipcRenderer.invoke('deck:background',value),updateStatus:()=>ipcRenderer.invoke('deck:update-status'),updateCheck:()=>ipcRenderer.invoke('deck:update-check'),strategy:async(i,a,d)=>{
   const result=await ipcRenderer.invoke('deck:strategy',i,a,d).catch(e=>{
     throw Error(e.message.split('Error: ').pop())
   })

@@ -14,13 +14,24 @@ const windows=[]
 app.whenReady().then(async()=>{
   await new Promise((resolve,reject)=>server.once('error',reject).listen(31843,'127.0.0.1',resolve))
   for(let i=1;i<=4;i++){
-    const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,partition:'persist:smartdeck-'+i}})
+    const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:true,partition:'persist:smartdeck-'+i}})
     windows.push(w)
     assert.ok(w.webContents.session.isPersistent())
     await w.loadURL('http://127.0.0.1:31843/')
     if(process.argv.includes('--write'))await w.webContents.executeJavaScript('localStorage.setItem("demo","'+i+'")')
     else assert.equal(await w.webContents.executeJavaScript('localStorage.getItem("demo")'),String(i))
   }
+  const mode=require('./background').createBackgroundMode(require('electron').powerSaveBlocker,()=>windows.map(w=>w.webContents))
+  assert.equal(mode.apply(true).held,true)
+  await Promise.all(windows.map(w=>w.webContents.executeJavaScript('window.backgroundTicks=0;window.timer=setInterval(()=>window.backgroundTicks++,200);true')))
+  await new Promise(r=>setTimeout(r,3000))
+  for(const w of windows){
+    const ticks=await w.webContents.executeJavaScript('clearInterval(window.timer);window.backgroundTicks')
+    assert.ok(ticks>=6,'Timer em segundo plano limitado')
+  }
+  assert.equal(mode.apply(false).held,false)
+  mode.apply(true)
+  mode.release()
   // Regression for isolated market activation.
   const {invokeRule}=require('./rule-bridge')
   const wc=windows[0].webContents

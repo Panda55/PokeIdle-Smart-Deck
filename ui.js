@@ -46,7 +46,7 @@ planPanel.innerHTML=`
 <input id="item" hidden placeholder="Nome exato do item">
 <input id="limit" type="number" min="1" placeholder="Limite">
 <button id="preview" hidden>Testar sem gastar</button><button id="arm">Ativar regra</button><button id="cancel">Cancelar regra</button></div>
-<output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary></details>`
+<output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p></details>`
 $('settings').append(planPanel)
 const sections=document.createElement('nav')
 sections.id='sections'
@@ -245,3 +245,18 @@ $('include').onclick=()=>{
     $('rates').textContent='Confira e salve as rotas para aplicar'
   }catch(e){$('rates').textContent=e.message}
 }
+
+async function backgroundMode(value){
+  const control=$('background')
+  control.disabled=true
+  try{
+    const state=await deck.background(value)
+    control.checked=state.enabled
+    $('backgroundLabel').textContent=state.enabled&&!state.held?'Segundo plano · verificar energia':'Segundo plano'
+  }catch{
+    if(value!==undefined)control.checked=!value
+    $('backgroundLabel').textContent='Segundo plano · falha'
+  }finally{control.disabled=false}
+}
+$('background').onchange=e=>backgroundMode(e.target.checked)
+backgroundMode()
