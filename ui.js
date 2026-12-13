@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<6?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;msg('');$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('settings').hidden=p!=='settings';$('title').textContent=p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings'){await read();loadPlan()}else if(p==='accounts')dashboard()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar automações'],['stop','Pausar tudo'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;const edit=document.createElement('details'),summary=document.createElement('summary')
+const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<6?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;msg('');$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('help').hidden=p!=='help';$('settings').hidden=p!=='settings';$('title').textContent=p==='help'?'Guia e suporte':p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings'){await read();loadPlan()}else if(p==='accounts')dashboard()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar automações'],['stop','Pausar tudo'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;const edit=document.createElement('details'),summary=document.createElement('summary')
 summary.textContent='Editar nome e ajuda de login'
 edit.append(summary,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs();edit.open=false}));a.append(h,health,button('Abrir jogo / login',()=>go('game',i)),button('Configurações',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)),edit);$('accounts').append(a)}go('game').catch(e=>msg(e.message));
 
@@ -39,8 +39,8 @@ planPanel.innerHTML=`
 <div class="bar"><label>1 em <input id="den" type="number" min="1"></label><label>Encontros <input id="tries" type="number" min="0"></label></div>
 <output id="chance"></output>
 <p>Estimativa para encontros independentes com taxa constante, sem garantia de captura.</p>
-</details><details open><summary>Prey e Mercado</summary>
-<p>Abra a tela correspondente no jogo. A regra funciona sem ativar o Auto Hunt. Por até 5 minutos, caça e captura ficam suspensas. Prey procura o bônus na primeira cartela e reserva o custo antes de cada clique. O Mercado não busca ofertas. Confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
+</details><details open><summary id="marketHeading">Prey e Mercado</summary>
+<p id="ruleGuide">Abra a tela correspondente no jogo. A regra funciona sem ativar o Auto Hunt. Por até 5 minutos, caça e captura ficam suspensas. Prey procura o bônus na primeira cartela e reserva o custo antes de cada clique. O Mercado não busca ofertas. Confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
 <div class="bar"><select id="rule"><option value="prey">Prey · orçamento em Coins</option><option value="buy">Compra · máximo em gemas</option><option value="sell">Venda · mínimo em gemas</option></select>
 <select id="bonus"><option>spawn</option><option>captura</option><option>dano</option><option>defesa</option></select>
 <input id="item" hidden placeholder="Nome exato do item">
@@ -263,3 +263,42 @@ backgroundMode()
 
 $('repairGrid').onclick=()=>deck.restoreGrid().catch(e=>msg(e.message))
 deck.onGridRestored(()=>go('game',-1).catch(e=>msg(e.message)))
+
+$('openAccounts').onclick=()=>go('accounts')
+deck.version().then(v=>{$('buildVersion').textContent=v||''})
+$('report').onclick=async()=>{
+  $('reportText').textContent=await deck.report()
+  $('reportText').hidden=$('copyReport').hidden=false
+  $('reportNote').textContent='Revise o conteúdo antes de compartilhar.'
+}
+$('copyReport').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('reportText').textContent);$('reportNote').textContent='Copiado.'}
+  catch{$('reportNote').textContent='Selecione o relatório e use Ctrl + C.'}
+}
+$('stopAll').onclick=async()=>{
+  $('stopAll').disabled=true
+  $('stopNote').textContent='Pausando…'
+  try{
+    const states=await deck.stopAll()
+    const missed=states.flatMap((ok,i)=>ok?[]:[i+1])
+    $('stopNote').textContent=missed.length?'Sem confirmação em '+missed.join(', '):'4 contas pausadas'
+    if(page==='accounts')dashboard()
+    if(page==='settings'){refreshRule();refreshFarm()}
+  }catch{$('stopNote').textContent='Confira as contas'}
+  finally{$('stopAll').disabled=false}
+}
+
+deck.edition().then(edition=>{
+  if(edition!=='individual')return
+  $('edition').textContent='Individual'
+  $('updateChannel').hidden=$('updateCheck').hidden=true
+  $('updateNotice').textContent='Receba novas versões pelo canal de entrega do vendedor.'
+  $('marketNotice').textContent='O Mercado funciona em modo de leitura. A edição individual não executa compras, vendas ou rolagens de Prey.'
+  $('marketHeading').textContent='Conferir ordem do Mercado'
+  $('sections').children[3].textContent='Mercado'
+  $('ruleGuide').textContent='Abra uma confirmação de uma unidade no jogo e confira se a ordem corresponde ao limite. O teste não envia cliques nem busca ofertas.'
+  $('rule').querySelector('[value="prey"]').remove()
+  $('rule').value='buy'
+  $('rule').onchange()
+  for(const name of ['arm','cancel','ruleState'])$(name).hidden=true
+})

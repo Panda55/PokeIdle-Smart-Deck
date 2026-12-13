@@ -92,6 +92,7 @@ host.strategy=(action,data)=>{
     return
   }
   if(action==='arm'){
+    if(typeof previewOnly!=='undefined'&&previewOnly)throw Error('Apenas simulação nesta edição')
     if(armed)throw Error('Cancele a regra anterior antes de ativar outra')
     if(busy)throw Error('Aguarde o fim da análise ou viagem.')
     if(paused)throw Error('A conta está em pausa geral. Retome a conta antes de ativar uma regra.')
@@ -237,6 +238,7 @@ let paused=false
 try{paused=localStorage.getItem('smartdeck:paused')==='true'}catch{}
 function pause(value){
   paused=value
+  $('stop').dataset.paused=String(value)
   try{localStorage.setItem('smartdeck:paused',String(value))}catch{}
 }
 $('capture').addEventListener('change',()=>{if($('capture').checked)setReason('');$('status').textContent=statusText()})
@@ -278,5 +280,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 11 carregado')
+log('Smart Deck 1.5 beta 12 carregado')
 })();

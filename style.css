@@ -45,3 +45,13 @@ body.light #accounts summary{color:#5637a1}
 #previewResult:empty{display:none}
 #previewResult:not(:empty){margin-top:14px;padding:14px;border-radius:10px;background:#493728;color:#ffdb9f}
 #previewResult[data-state=pass]{background:#173e39;color:#97f7d1}
+#visualBar #stopAll{background:#822741;border-color:#c35c78;color:#fff;font-weight:650}
+#stopNote:empty{display:none}
+#help .intro{display:flex;gap:20px;align-items:center}
+#help p,#help li{line-height:1.55}
+#help li{margin-bottom:10px}
+#help ol{padding-left:22px}
+#reportText{user-select:text;background:#0d1424;padding:16px;border-radius:10px;color:#cdf5e2}
+#reportNote{display:block;margin-top:8px;font-size:14px}
+@media(max-width:900px){#help .columns{grid-template-columns:1fr}}
+#token{width:100%;font:15px monospace;border-radius:8px;padding:10px;background:#0d1424;color:white}

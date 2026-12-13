@@ -1,4 +1,4 @@
-const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('deck',{restoreGrid:()=>ipcRenderer.invoke('deck:restore-grid'),onGridRestored:fn=>{ipcRenderer.on('deck:grid-restored',()=>fn())},background:value=>ipcRenderer.invoke('deck:background',value),updateStatus:()=>ipcRenderer.invoke('deck:update-status'),updateCheck:()=>ipcRenderer.invoke('deck:update-check'),strategy:async(i,a,d)=>{
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('deck',{edition:()=>ipcRenderer.invoke('deck:edition'),stopAll:()=>ipcRenderer.invoke('deck:stop-all'),report:()=>ipcRenderer.invoke('deck:report'),restoreGrid:()=>ipcRenderer.invoke('deck:restore-grid'),onGridRestored:fn=>{ipcRenderer.on('deck:grid-restored',()=>fn())},background:value=>ipcRenderer.invoke('deck:background',value),updateStatus:()=>ipcRenderer.invoke('deck:update-status'),updateCheck:()=>ipcRenderer.invoke('deck:update-check'),strategy:async(i,a,d)=>{
   const result=await ipcRenderer.invoke('deck:strategy',i,a,d).catch(e=>{
     throw Error(e.message.split('Error: ').pop())
   })

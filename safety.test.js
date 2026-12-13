@@ -1,0 +1,22 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const {savePrefs,loadPrefs,diagnostics}=require('./safety')
+test('restore last known preferences after damaged JSON',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'deck-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const file=path.join(dir,'prefs.json')
+ savePrefs(file,{theme:'light'})
+ savePrefs(file,{theme:'dark'})
+ assert.equal(loadPrefs(file).theme,'dark')
+ fs.writeFileSync(file,'{')
+ assert.equal(loadPrefs(file).theme,'light')
+ savePrefs(file,{theme:'new'})
+ assert.equal(loadPrefs(file).theme,'new')
+})
+test('support report excludes names, URLs and text from renderer',()=>{
+ const rows=[{state:'PRIVATE',name:'PRIVATE',event:'PRIVATE',fail:1}]
+ const data=diagnostics('test',rows,[{webContents:{isDestroyed:()=>false,isCrashed:()=>false,url:'PRIVATE'}}],true)
+ assert.ok(!data.includes('PRIVATE'))
+ assert.equal(JSON.parse(data).accounts[0].failures,1)
+})

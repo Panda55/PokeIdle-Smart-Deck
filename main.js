@@ -1,8 +1,10 @@
 const {checkPage,assess}=require('./monitor')
 const {app,BrowserWindow,WebContentsView,Tray,Menu,nativeImage,powerSaveBlocker,powerMonitor,ipcMain,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
-const betaDir=path.join(app.getPath('appData'),'PokeIdle Smart Deck Beta');fs.mkdirSync(betaDir,{recursive:true});app.setPath('userData',betaDir);app.setPath('sessionData',betaDir);
-const bot=fs.readFileSync(path.join(__dirname,'strategy.js'),'utf8')+'\n;'+fs.readFileSync(path.join(__dirname,'bot.js'),'utf8'),url='https://pokeidle.io/app';
+const metadata=require('./package.json')
+const pro=metadata.edition==='individual'
+const betaDir=path.join(app.getPath('appData'),metadata.testEdition?'Smart Deck QA':pro?'Smart Deck Individual':'PokeIdle Smart Deck Beta');fs.mkdirSync(betaDir,{recursive:true});app.setPath('userData',betaDir);app.setPath('sessionData',betaDir);
+const bot='const previewOnly='+JSON.stringify(pro)+';\n'+fs.readFileSync(path.join(__dirname,'strategy.js'),'utf8')+'\n;'+fs.readFileSync(path.join(__dirname,'bot.js'),'utf8'),url='https://pokeidle.io/app';
 const {autoUpdater}=require('electron-updater');
 let updateState={status:'Aguardando',ready:false};
 autoUpdater.autoDownload=false;
@@ -12,6 +14,7 @@ autoUpdater.allowDowngrade=false;
 autoUpdater.allowPrerelease=true;
 let checking=false;
 async function checkBeta(){
+  if(pro)return {status:'Atualize com o instalador entregue pelo vendedor.'};
   if(!app.isPackaged)return {status:'Disponível apenas no EXE instalado'};
   if(checking||updateState.ready)return updateState;
   checking=true;
@@ -27,7 +30,7 @@ autoUpdater.on('update-available',i=>{updateState={status:'Disponível: '+i.vers
 autoUpdater.on('update-not-available',()=>{updateState={status:'Versão atualizada',ready:false}});
 autoUpdater.on('download-progress',i=>{updateState={status:'Baixando '+Math.round(i.percent)+'%',ready:false}});
 autoUpdater.on('update-downloaded',()=>{updateState={status:'Pronta para instalar',ready:true}});
-let win,tray,quitting=false,page='game',focus=-1;const views=[],health=[],pending=new Set();let prefs={background:true,names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark',channel:'beta',visual:{splitX:50,splitY:50,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true}};const prefPath=()=>path.join(app.getPath('userData'),'deck-preferences.json');function savePrefs(){fs.writeFileSync(prefPath(),JSON.stringify(prefs));}
+let win,tray,quitting=false,page='game',focus=-1;const views=[],health=[],pending=new Set();let prefs={background:true,names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark',channel:'beta',visual:{splitX:50,splitY:50,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true}};const prefPath=()=>path.join(app.getPath('userData'),'deck-preferences.json');function savePrefs(){safety.savePrefs(prefPath(),prefs)}
 const origin=u=>{try{return new URL(u).origin}catch{return ''}};
 const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
@@ -35,11 +38,28 @@ const ids=['capture','cd','cl','sh','be','wave','auto','interval','gain','retry'
 const limits={cd:[0.5,60],cl:[1,10],interval:[60,3600],gain:[0,100],retry:[3,60],max:[1,24]};
 function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
 function layout(){if(!win||win.isDestroyed())return;const [w,h]=win.getContentSize(),top=112,p=prefs.visual,g=p.gap,cols=focus>=0?1:p.mode==='side'?4:p.mode==='vertical'?1:2,rows=focus>=0?1:4/cols;const aw=Math.max(cols,w-g*(cols+1)),ah=Math.max(rows,h-top-g*(rows+1));views.forEach((v,i)=>{if(v.webContents.isDestroyed())return;const visible=page==='game'&&(focus<0||focus===i);v.setVisible(visible);if(!visible)return;const j=focus>=0?0:i,c=j%cols,r=Math.floor(j/cols),sx=Math.round(aw*p.splitX/100),sy=Math.round(ah*p.splitY/100),x=cols===2?c*sx:Math.floor(c*aw/cols),y=rows===2?r*sy:Math.floor(r*ah/rows),width=cols===2?(c?aw-sx:sx):Math.floor((c+1)*aw/cols)-x,height=rows===2?(r?ah-sy:sy):Math.floor((r+1)*ah/rows)-y;v.setBounds({x:g+c*g+x,y:top+g+r*g+y,width,height});const z=p.auto?Math.max(.4,Math.min(1,width/1000,height/650)):p.zoom[i]/100;v.webContents.setZoomFactor(z)})}
-async function inject(wc){if(wc.isDestroyed()||!trusted(wc.getURL())||wc.isLoadingMainFrame())return;try{if(await wc.executeJavaScript("!!document.getElementById('psb08')"))return;await wc.executeJavaScript(`(()=>{if(!document.body)return;${bot}\n})()`)}catch(e){console.error('Bot:',e.message)}}
+async function inject(wc){if(wc.isDestroyed()||!trusted(wc.getURL())||wc.isLoadingMainFrame())return;try{if(await wc.executeJavaScript("!!document.getElementById('psb08')"))return;await wc.executeJavaScript(`(()=>{if(location.origin!=='https://pokeidle.io'||!document.body)return;${bot}\n})()`)}catch(e){console.error('Bot:',e.message)}}
 function guard(wc){wc.on('will-navigate',(e,u)=>{if(!auth(u))e.preventDefault()});wc.on('will-redirect',(e,u)=>{if(!auth(u))e.preventDefault()});wc.setWindowOpenHandler(({url:u})=>auth(u)?{action:'allow',overrideBrowserWindowOptions:{width:520,height:740,webPreferences:{session:wc.session,nodeIntegration:false,contextIsolation:true,sandbox:true}}}:{action:'deny'});wc.on('did-create-window',child=>guard(child.webContents))}
+const safety=require('./safety')
+async function stopEverywhere(){
+  const results=await Promise.all(views.map(async(v,i)=>{
+    let timer
+    try{
+      if(v.webContents.isDestroyed()||!trusted(v.webContents.getURL()))return false
+      const state=await Promise.race([command(i,'stop'),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4000)})])
+      return state?.paused===true
+    }catch{return false}finally{clearTimeout(timer)}
+  }))
+  return results
+}
+function setupSupport(){
+  handle('deck:stop-all',stopEverywhere)
+  handle('deck:edition',()=>pro?'individual':'beta')
+  handle('deck:report',()=>safety.diagnostics(app.getVersion(),health,views,background.held()))
+}
 function account(i){if(!Number.isInteger(i)||i<0||i>=views.length)throw Error('Conta inválida');return views[i].webContents}
 function handle(name,fn){ipcMain.handle(name,(e,...args)=>{if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida');return fn(...args)})}
-async function command(i,action,settings){const wc=account(i);if(!trusted(wc.getURL()))throw Error('Abra o jogo nesta conta primeiro');await inject(wc);return wc.executeJavaScript(`(()=>{const r=document.getElementById('psb08')?.shadowRoot;if(!r)throw Error('Painel indisponível');const a=${JSON.stringify(action)},s=${JSON.stringify(settings||{})},ids=${JSON.stringify(ids)};if(a==='save'){for(const id of ids){if(!(id in s))continue;const e=r.getElementById(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id];e.dispatchEvent(new Event('change'));}}else if(['start','stop','scan'].includes(a))r.getElementById(a).click();return {settings:Object.fromEntries(ids.map(id=>{const e=r.getElementById(id);return [id,e.type==='checkbox'?e.checked:Number(e.value)]})),status:r.getElementById('status').textContent,current:r.getElementById('current').textContent,best:r.getElementById('best').textContent,counts:r.getElementById('counts').textContent,log:r.getElementById('log').textContent};})()`)}
+async function command(i,action,settings){const wc=account(i);if(!trusted(wc.getURL()))throw Error('Abra o jogo nesta conta primeiro');await inject(wc);return wc.executeJavaScript(`(()=>{const r=document.getElementById('psb08')?.shadowRoot;if(!r)throw Error('Painel indisponível');const a=${JSON.stringify(action)},s=${JSON.stringify(settings||{})},ids=${JSON.stringify(ids)};if(a==='save'){for(const id of ids){if(!(id in s))continue;const e=r.getElementById(id);if(e.type==='checkbox')e.checked=s[id];else e.value=s[id];e.dispatchEvent(new Event('change'));}}else if(['start','stop','scan'].includes(a))r.getElementById(a).click();return {paused:r.getElementById('stop').dataset.paused==='true',settings:Object.fromEntries(ids.map(id=>{const e=r.getElementById(id);return [id,e.type==='checkbox'?e.checked:Number(e.value)]})),status:r.getElementById('status').textContent,current:r.getElementById('current').textContent,best:r.getElementById('best').textContent,counts:r.getElementById('counts').textContent,log:r.getElementById('log').textContent};})()`)}
 handle('deck:strategy',async(i,action,data={})=>{
   const wc=account(i)
   if(!trusted(wc.getURL()))throw Error('Abra o jogo')
@@ -82,7 +102,7 @@ app.on('before-quit',event=>{
   for(const v of views)if(!v.webContents.isDestroyed())v.webContents.close()
 })
 if(!app.requestSingleInstanceLock())app.exit(0)
-app.on('second-instance',()=>{if(win&&!win.isDestroyed()){win.show();win.restore();win.focus()}})
+app.on('second-instance',()=>{const target=win||BrowserWindow.getAllWindows()[0];if(target&&!target.isDestroyed()){target.show();target.restore();target.focus()}})
 function trackProfile(wc){
   const session=wc.session
   sessions.add(session)
@@ -132,15 +152,22 @@ function installBackground(){
   powerMonitor.on('resume',resume)
   powerMonitor.on('unlock-screen',resume)
 }
-app.whenReady().then(async()=>{try{const x=JSON.parse(fs.readFileSync(prefPath(),'utf8'));if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual);prefs.background=x.background!==false}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:'PokeIdle Smart Deck v1.5 beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:!prefs.background}});views.push(v);trackProfile(v.webContents);health.push({state:'Carregando',last:0,fail:0,retry:0,generation:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-start-navigation',(_e,_u,inPlace,main)=>{
+app.whenReady().then(async()=>{
+  const gate=pro?await require('./activation')(betaDir,metadata.licensePublicKey):true
+  if(!gate){app.quit();return}
+  try{const x=safety.loadPrefs(prefPath());if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual);prefs.background=x.background!==false}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:pro?'Smart Deck Individual':'Smart Deck Beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});if(gate!==true)gate.destroy();win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:!prefs.background}});views.push(v);trackProfile(v.webContents);
+v.webContents.session.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false))
+v.webContents.session.setPermissionCheckHandler(()=>false)
+v.webContents.session.on('will-download',event=>event.preventDefault())
+health.push({state:'Carregando',last:0,fail:0,retry:0,generation:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-start-navigation',(_e,_u,inPlace,main)=>{
   if(main&&!inPlace){
     const h=health[i];h.generation++;h.loadingSince=Date.now();h.loadFailed=false;h.fail=0
   }
 });v.webContents.on('did-finish-load',()=>{health[i].loadFailed=false;health[i].loadingSince=null;inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].loadFailed=true;health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
 handle('deck:update-status',()=>updateState);
 handle('deck:update-check',checkBeta);
-if(app.isPackaged){
+if(app.isPackaged&&!pro){
   const tick=()=>{if(prefs.channel==='beta'&&!quitting)checkBeta().catch(()=>{})};
   setTimeout(tick,30000).unref();
   setInterval(tick,21600000).unref();
@@ -150,8 +177,8 @@ handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('dec
 try{
   raw=await Promise.race([wc.executeJavaScript("document.getElementById('psb08')?.dataset.farmSnapshot||null"),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000)})])
 }finally{clearTimeout(timeout)}
-if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,lastThrow:Number(x.lastThrow)||0,targets:Number(x.targets)||0,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f)=>{if(!['game','accounts','settings'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
-installRecovery();installBackground();await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Restaurar quatro telas',click:restoreGrid},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
+if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,lastThrow:Number(x.lastThrow)||0,targets:Number(x.targets)||0,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f)=>{if(!['game','accounts','settings','help'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
+setupSupport();installRecovery();installBackground();await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Restaurar quatro telas',click:restoreGrid},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
 win.on('hide',()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))});
 });
 

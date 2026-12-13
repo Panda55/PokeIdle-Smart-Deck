@@ -6,12 +6,10 @@ on:
       - develop/v1.3
       - develop/v1.4
       - develop/v1.5
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -26,10 +24,10 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm ci
 
       - name: Validar JavaScript
         run: |
@@ -38,6 +36,7 @@ jobs:
           node --check preload.js
           node --check ui.js
           npm test
+          npm audit --omit=dev --audit-level=high
 
       - name: Verificar quatro perfis entre reinicializações
         shell: pwsh
@@ -46,6 +45,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Falha ao gravar" }
           node node_modules/electron/cli.js profile-smoke.js --read
           if ($LASTEXITCODE -ne 0) { throw "Falha ao reabrir" }
+
+      - name: Testar fluxo completo da edição individual sem internet
+        run: npm run test:desktop
 
       - name: Compilar instalador Windows
         run: npx electron-builder --win nsis --x64 --publish never
@@ -75,32 +77,5 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publicar release da tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $version = (Get-Content package.json | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag diferente da versao do pacote" }
-          $files = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -match '^(latest|beta)\.yml$' } | ForEach-Object { $_.FullName })
-          if (-not ($files | Where-Object { $_ -match '\.exe$' })) { throw "Instalador ausente" }
-          if (-not ($files | Where-Object { $_ -match '(latest|beta)\.yml$' })) { throw "Metadados ausentes" }
-          $flags = @('--verify-tag', '--generate-notes')
-          if ($version.Contains('-')) { $flags += '--prerelease' }
-          gh release create $env:GITHUB_REF_NAME @files @flags
-          if ($LASTEXITCODE -ne 0) { throw "Falha na publicacao" }
-
-      - name: Publicar apenas a beta 11
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.event.head_commit.message == 'Publish v1.5.0-beta.11 with native grid repair'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $version = (Get-Content package.json | ConvertFrom-Json).version
-          if ($version -ne '1.5.0-beta.11') { throw "Versao inesperada" }
-          $exe = "dist/PokeIdle-Smart-Deck-Setup-$version.exe"
-          $hash = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe).Path)))
-          if (!(Select-String -SimpleMatch $hash dist/beta.yml)) { throw "SHA512 invalido" }
-          gh release create "v$version" "$exe" "$exe.blockmap" dist/beta.yml dist/SHA256.txt --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Smart Deck $version" --notes "Recuperar telas (Ctrl + Shift + G) reencaixa as quatro contas sem recarregar o jogo. Verificação automática da grade e recuperação após retorno da tela."
-          if ($LASTEXITCODE -ne 0) { throw "Erro ao publicar beta" }
+      - name: Ensaiar empacotamento individual com chave descartável
+        run: node commercial.cjs --rehearsal

@@ -1,17 +1,19 @@
 {
   "name": "pokeidle-smart-deck",
-  "version": "1.5.0-beta.11",
+  "version": "1.5.0-beta.12",
   "description": "PokeIdle Smart Deck",
   "author": "Smart Deck",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --check main.js && node --check bot.js && node --check preload.js && node --check ui.js && node --test strategy.test.js profile.test.js background.test.js monitor.test.js grid.test.js"
+    "test": "node --test --test-reporter=spec *.test.js",
+    "build:pro": "node commercial.cjs",
+    "test:desktop": "node node_modules/electron/cli.js desktop-smoke.cjs"
   },
   "devDependencies": {
-    "electron": "39.8.10",
-    "electron-builder": "^26.0.12"
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "local.smartdeck.pokeidle.beta",
@@ -32,7 +34,13 @@
       "rule-bridge.js",
       "background.js",
       "monitor.js",
-      "grid.js"
+      "grid.js",
+      "safety.js",
+      "licensing.js",
+      "activation-preload.js",
+      "activate.js",
+      "activation.js",
+      "activate.html"
     ],
     "win": {
       "target": "nsis",
@@ -54,6 +62,11 @@
     "executableName": "SmartDeckBeta"
   },
   "dependencies": {
-    "electron-updater": "^6.6.2"
-  }
+    "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "tar": "8.1.8",
+    "minimatch@>=7": "11.0.13"
+  },
+  "private": true
 }
