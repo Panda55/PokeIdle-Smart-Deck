@@ -69,6 +69,7 @@ handle('deck:strategy',async(i,action,data={})=>{
     if(!['xp','shiny','outland','hybrid'].includes(mode)||typeof table!=='string'||table.length>40000)throw Error('Plano inválido')
     require('./strategy').routes(table)
   }
+  if(pro&&action==='arm')throw Error('Apenas simulação nesta edição')
   if(action==='preview'&&kind==='prey')throw Error('Selecione Compra ou Venda')
   if(action==='arm'||action==='preview'){
     if(!['prey','buy','sell'].includes(kind)||!Number.isSafeInteger(limit)||limit<1||
@@ -164,7 +165,9 @@ health.push({state:'Carregando',last:0,fail:0,retry:0,generation:0});win.content
   if(main&&!inPlace){
     const h=health[i];h.generation++;h.loadingSince=Date.now();h.loadFailed=false;h.fail=0
   }
-});v.webContents.on('did-finish-load',()=>{health[i].loadFailed=false;health[i].loadingSince=null;inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].loadFailed=true;health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
+})
+v.webContents.on('did-stop-loading',()=>void inject(v.webContents))
+v.webContents.on('did-finish-load',()=>{health[i].loadFailed=false;health[i].loadingSince=null;inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].loadFailed=true;health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
 handle('deck:update-status',()=>updateState);
 handle('deck:update-check',checkBeta);
 if(app.isPackaged&&!pro){

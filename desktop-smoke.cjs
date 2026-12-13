@@ -43,6 +43,10 @@ async function test(){
   const run=js=>win.webContents.executeJavaScript(js)
   await waitFor(()=>run("document.getElementById('edition').textContent==='Individual'"),'edition')
   await waitFor(()=>requests>=4,'accounts')
+  await delay(1000)
+  for(const view of win.contentView.children){
+    if(view.webContents)console.log('QA',await view.webContents.executeJavaScript('[location.origin,document.readyState,!!document.getElementById("psb08"),!!document.getElementById("psb08")?.dataset.farmSnapshot]'))
+  }
   await waitFor(()=>run("Promise.all([0,1,2,3].map(i=>deck.farmSnapshot(i))).then(a=>a.every(Boolean))"),'telemetry')
   assert.equal(await run("deck.strategy(0,'arm',{kind:'buy',item:'Test',limit:1}).then(()=>false,()=>true)"),true)
   assert.equal(await run('deck.stopAll().then(a=>a.length===4&&a.every(Boolean))'),true)
