@@ -45,6 +45,36 @@ app.whenReady().then(async()=>{
     await wc.loadURL('http://127.0.0.1:31843/')
     assert.equal(await wc.executeJavaScript('localStorage.getItem("demo")'),String(windows.indexOf(w)+1))
   }))
+  // Detach all four native game surfaces while their local timers are running.
+  const {repairGrid}=require('./grid')
+  const frame=new BrowserWindow({show:false,width:840,height:620})
+  const panels=windows.map((_,i)=>new (require('electron').WebContentsView)({
+    webPreferences:{backgroundThrottling:false,partition:'persist:smartdeck-'+(i+1)}
+  }))
+  const parent=frame.contentView
+  const arrange=()=>panels.forEach((v,i)=>{
+    v.setBounds({x:(i%2)*400,y:Math.floor(i/2)*250,width:400,height:250})
+    v.setVisible(true)
+  })
+  for(const v of panels)parent.addChildView(v)
+  arrange()
+  await Promise.all(panels.map(async(v,i)=>{
+    await v.webContents.loadURL('http://127.0.0.1:31843/')
+    await v.webContents.executeJavaScript('window.n=0;window.timer=setInterval(()=>n++,100);true')
+  }))
+  for(const v of panels)parent.removeChildView(v)
+  await new Promise(r=>setTimeout(r,800))
+  assert.ok(repairGrid(parent,panels,-1,arrange))
+  assert.equal(parent.children.filter(v=>panels.includes(v)).length,4)
+  assert.equal(repairGrid(parent,panels,-1,arrange),false)
+  for(const [i,v] of panels.entries()){
+    assert.ok(v.getVisible())
+    assert.ok(await v.webContents.executeJavaScript('window.n>0'))
+    assert.equal(await v.webContents.executeJavaScript('localStorage.getItem("demo")'),String(i+1))
+    parent.removeChildView(v)
+    v.webContents.close()
+  }
+  frame.destroy()
   // Regression for isolated market activation.
   const {invokeRule}=require('./rule-bridge')
   const wc=windows[0].webContents

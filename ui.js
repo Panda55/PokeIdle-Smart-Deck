@@ -260,3 +260,6 @@ async function backgroundMode(value){
 }
 $('background').onchange=e=>backgroundMode(e.target.checked)
 backgroundMode()
+
+$('repairGrid').onclick=()=>deck.restoreGrid().catch(e=>msg(e.message))
+deck.onGridRestored(()=>go('game',-1).catch(e=>msg(e.message)))

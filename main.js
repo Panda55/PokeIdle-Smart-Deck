@@ -34,7 +34,7 @@ const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
 const ids=['capture','cd','cl','sh','be','wave','auto','interval','gain','retry','max'];
 const limits={cd:[0.5,60],cl:[1,10],interval:[60,3600],gain:[0,100],retry:[3,60],max:[1,24]};
 function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
-function layout(){if(!win||win.isDestroyed())return;const [w,h]=win.getContentSize(),top=112,p=prefs.visual,g=p.gap,cols=focus>=0?1:p.mode==='side'?4:p.mode==='vertical'?1:2,rows=focus>=0?1:4/cols;const aw=Math.max(cols,w-g*(cols+1)),ah=Math.max(rows,h-top-g*(rows+1));views.forEach((v,i)=>{const visible=page==='game'&&(focus<0||focus===i);v.setVisible(visible);if(!visible)return;const j=focus>=0?0:i,c=j%cols,r=Math.floor(j/cols),sx=Math.round(aw*p.splitX/100),sy=Math.round(ah*p.splitY/100),x=cols===2?c*sx:Math.floor(c*aw/cols),y=rows===2?r*sy:Math.floor(r*ah/rows),width=cols===2?(c?aw-sx:sx):Math.floor((c+1)*aw/cols)-x,height=rows===2?(r?ah-sy:sy):Math.floor((r+1)*ah/rows)-y;v.setBounds({x:g+c*g+x,y:top+g+r*g+y,width,height});const z=p.auto?Math.max(.4,Math.min(1,width/1000,height/650)):p.zoom[i]/100;v.webContents.setZoomFactor(z)})}
+function layout(){if(!win||win.isDestroyed())return;const [w,h]=win.getContentSize(),top=112,p=prefs.visual,g=p.gap,cols=focus>=0?1:p.mode==='side'?4:p.mode==='vertical'?1:2,rows=focus>=0?1:4/cols;const aw=Math.max(cols,w-g*(cols+1)),ah=Math.max(rows,h-top-g*(rows+1));views.forEach((v,i)=>{if(v.webContents.isDestroyed())return;const visible=page==='game'&&(focus<0||focus===i);v.setVisible(visible);if(!visible)return;const j=focus>=0?0:i,c=j%cols,r=Math.floor(j/cols),sx=Math.round(aw*p.splitX/100),sy=Math.round(ah*p.splitY/100),x=cols===2?c*sx:Math.floor(c*aw/cols),y=rows===2?r*sy:Math.floor(r*ah/rows),width=cols===2?(c?aw-sx:sx):Math.floor((c+1)*aw/cols)-x,height=rows===2?(r?ah-sy:sy):Math.floor((r+1)*ah/rows)-y;v.setBounds({x:g+c*g+x,y:top+g+r*g+y,width,height});const z=p.auto?Math.max(.4,Math.min(1,width/1000,height/650)):p.zoom[i]/100;v.webContents.setZoomFactor(z)})}
 async function inject(wc){if(wc.isDestroyed()||!trusted(wc.getURL())||wc.isLoadingMainFrame())return;try{if(await wc.executeJavaScript("!!document.getElementById('psb08')"))return;await wc.executeJavaScript(`(()=>{if(!document.body)return;${bot}\n})()`)}catch(e){console.error('Bot:',e.message)}}
 function guard(wc){wc.on('will-navigate',(e,u)=>{if(!auth(u))e.preventDefault()});wc.on('will-redirect',(e,u)=>{if(!auth(u))e.preventDefault()});wc.setWindowOpenHandler(({url:u})=>auth(u)?{action:'allow',overrideBrowserWindowOptions:{width:520,height:740,webPreferences:{session:wc.session,nodeIntegration:false,contextIsolation:true,sandbox:true}}}:{action:'deny'});wc.on('did-create-window',child=>guard(child.webContents))}
 function account(i){if(!Number.isInteger(i)||i<0||i>=views.length)throw Error('Conta inválida');return views[i].webContents}
@@ -156,27 +156,41 @@ win.on('hide',()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao 
 });
 
 
-function redraw(){
-  if(quitting||!win||win.isDestroyed()||win.isMinimized())return
-  layout()
-  for(const wc of [win.webContents,...views.map(v=>v.webContents)]){
-    if(!wc.isDestroyed()&&!wc.isCrashed())wc.invalidate()
+const {repairGrid}=require('./grid')
+let paintTimer
+function paintGrid(force){
+  if(quitting||page!=='game'||!win||win.isDestroyed()||win.isMinimized()||!win.isVisible())return
+  if(repairGrid(win.contentView,views,focus,layout,force)){
+    win.webContents.invalidate()
+    if(!force)health.forEach(h=>note(h,'Grade restaurada'))
   }
+}
+function redraw(){
+  clearTimeout(paintTimer)
+  paintTimer=setTimeout(()=>paintGrid(true),250)
 }
 function restoreGrid(){
   if(quitting||win.isDestroyed())return
   page='game'
   focus=-1
-  win.restore()
+  if(win.isMinimized())win.restore()
   win.show()
+  win.webContents.send('deck:grid-restored')
   redraw()
-  // Recreate only the local controls. Keep all account views and timers.
-  win.loadFile('index.html').catch(()=>{})
-  views.forEach((_,i)=>void watch(i))
 }
 function installRecovery(){
-  win.on('restore',redraw)
-  win.on('show',redraw)
+  handle('deck:restore-grid',()=>restoreGrid())
+  for(const event of ['restore','show','leave-full-screen','enter-full-screen'])win.on(event,redraw)
+  require('electron').screen.on('display-metrics-changed',redraw)
+  setInterval(()=>paintGrid(false),4000).unref()
+  for(const wc of [win.webContents,...views.map(v=>v.webContents)]){
+    wc.on('before-input-event',(event,key)=>{
+      if(key.type==='keyDown'&&key.control&&key.shift&&key.code==='KeyG'&&!key.isAutoRepeat){
+        event.preventDefault()
+        restoreGrid()
+      }
+    })
+  }
   let lastShell=0
   win.webContents.on('render-process-gone',()=>{
     if(quitting||Date.now()-lastShell<30000)return
