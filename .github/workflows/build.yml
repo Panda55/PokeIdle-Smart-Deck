@@ -91,16 +91,16 @@ jobs:
           gh release create $env:GITHUB_REF_NAME @files @flags
           if ($LASTEXITCODE -ne 0) { throw "Falha na publicacao" }
 
-      - name: Publicar apenas a beta 9
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.event.head_commit.message == 'Publish v1.5.0-beta.9 with background farming'
+      - name: Publicar apenas a beta 10
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.event.head_commit.message == 'Publish v1.5.0-beta.10 with game view recovery'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
-          if ($version -ne '1.5.0-beta.9') { throw "Versao inesperada" }
+          if ($version -ne '1.5.0-beta.10') { throw "Versao inesperada" }
           $exe = "dist/PokeIdle-Smart-Deck-Setup-$version.exe"
           $hash = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe).Path)))
           if (!(Select-String -SimpleMatch $hash dist/beta.yml)) { throw "SHA512 invalido" }
-          gh release create "v$version" "$exe" "$exe.blockmap" dist/beta.yml dist/SHA256.txt --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Smart Deck $version" --notes "Segundo plano ativo por padrão nas quatro contas. A tela pode apagar. O modo solicita ao Windows que evite a suspensão automática e verifica as contas ao retornar."
+          gh release create "v$version" "$exe" "$exe.blockmap" dist/beta.yml dist/SHA256.txt --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Smart Deck $version" --notes "Recuperação de telas vazias, atalho Restaurar quatro telas na bandeja e horário do último clique de captura no painel Contas."
           if ($LASTEXITCODE -ne 0) { throw "Erro ao publicar beta" }

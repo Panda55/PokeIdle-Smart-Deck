@@ -1,3 +1,4 @@
+const {checkPage,assess}=require('./monitor')
 const {app,BrowserWindow,WebContentsView,Tray,Menu,nativeImage,powerSaveBlocker,powerMonitor,ipcMain,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const betaDir=path.join(app.getPath('appData'),'PokeIdle Smart Deck Beta');fs.mkdirSync(betaDir,{recursive:true});app.setPath('userData',betaDir);app.setPath('sessionData',betaDir);
@@ -124,6 +125,7 @@ function installBackground(){
     resumeTimer=setTimeout(()=>{
       if(quitting)return
       applyBackground()
+      redraw()
       health.forEach((h,i)=>{h.fail=0;void watch(i)})
     },3000)
   }
@@ -131,7 +133,11 @@ function installBackground(){
   powerMonitor.on('unlock-screen',resume)
 }
 app.whenReady().then(async()=>{try{const x=JSON.parse(fs.readFileSync(prefPath(),'utf8'));if(Array.isArray(x.names)&&x.names.length===4)prefs.names=x.names.map(String);if(['dark','light'].includes(x.theme))prefs.theme=x.theme;prefs.channel=x.channel==='beta'?'beta':'stable';prefs.visual=visual(x.visual);prefs.background=x.background!==false}catch{}const icon=nativeImage.createFromPath(path.join(__dirname,'icon.png'));win=new BrowserWindow({icon,width:1500,height:950,minWidth:800,minHeight:600,title:'PokeIdle Smart Deck v1.5 beta',backgroundColor:'#101521',webPreferences:{preload:path.join(__dirname,'preload.js'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:!prefs.background}});views.push(v);trackProfile(v.webContents);health.push({state:'Carregando',last:0,fail:0,retry:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-finish-load',()=>{inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
+for(let i=0;i<4;i++){const v=new WebContentsView({webPreferences:{partition:'persist:smartdeck-'+(i+1),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:!prefs.background}});views.push(v);trackProfile(v.webContents);health.push({state:'Carregando',last:0,fail:0,retry:0,generation:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-start-navigation',(_e,_u,inPlace,main)=>{
+  if(main&&!inPlace){
+    const h=health[i];h.generation++;h.loadingSince=Date.now();h.loadFailed=false;h.fail=0
+  }
+});v.webContents.on('did-finish-load',()=>{health[i].loadFailed=false;health[i].loadingSince=null;inject(v.webContents);layout()});v.webContents.on('render-process-gone',()=>{health[i].state='Renderizador interrompido';recover(i)});v.webContents.on('did-fail-load',(_e,code,_desc,_url,main)=>{if(main&&code!==-3){health[i].loadFailed=true;health[i].state='Falha de conexão';recover(i)}});v.webContents.loadURL(url).catch(console.error)}
 handle('deck:update-status',()=>updateState);
 handle('deck:update-check',checkBeta);
 if(app.isPackaged){
@@ -140,11 +146,111 @@ if(app.isPackaged){
   setInterval(tick,21600000).unref();
 }
 handle('deck:update-install',async()=>{if(!updateState.ready)throw Error('Atualização não baixada');installing=true;await exitSafely()});
-handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('deck:visual',x=>{prefs.visual=visual(x);savePrefs();layout();return prefs.visual});handle('deck:prefs',()=>prefs);handle('deck:preferences',(x)=>{if(!Array.isArray(x.names)||x.names.length!==4||!['dark','light'].includes(x.theme))throw Error('Preferências inválidas');prefs={...prefs,channel:x.channel==='beta'?'beta':'stable',names:x.names.map(n=>String(n).trim().slice(0,40)),theme:x.theme};savePrefs();return prefs});handle('deck:health',()=>health);handle('deck:farm-snapshot',async i=>{const wc=account(i);if(!trusted(wc.getURL()))return null;const raw=await wc.executeJavaScript("document.getElementById('psb08')?.dataset.farmSnapshot||null");if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f)=>{if(!['game','accounts','settings'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
-installBackground();await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
+handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('deck:visual',x=>{prefs.visual=visual(x);savePrefs();layout();return prefs.visual});handle('deck:prefs',()=>prefs);handle('deck:preferences',(x)=>{if(!Array.isArray(x.names)||x.names.length!==4||!['dark','light'].includes(x.theme))throw Error('Preferências inválidas');prefs={...prefs,channel:x.channel==='beta'?'beta':'stable',names:x.names.map(n=>String(n).trim().slice(0,40)),theme:x.theme};savePrefs();return prefs});handle('deck:health',()=>health);handle('deck:farm-snapshot',async i=>{const wc=account(i);if(!trusted(wc.getURL()))return null;let timeout,raw
+try{
+  raw=await Promise.race([wc.executeJavaScript("document.getElementById('psb08')?.dataset.farmSnapshot||null"),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000)})])
+}finally{clearTimeout(timeout)}
+if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,lastThrow:Number(x.lastThrow)||0,targets:Number(x.targets)||0,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f)=>{if(!['game','accounts','settings'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
+installRecovery();installBackground();await win.loadFile('index.html');layout();win.on('resize',layout);win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Restaurar quatro telas',click:restoreGrid},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
 win.on('hide',()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))});
 });
 
 
-function recover(i){const h=health[i],wc=views[i].webContents;if(quitting||pending.has(i)||Date.now()<h.retry||(!trusted(wc.getURL())&&wc.getURL()!==''))return;h.retry=Date.now()+60000;pending.add(i);setTimeout(async()=>{try{if(!quitting&&!wc.isDestroyed()&&(trusted(wc.getURL())||!wc.getURL())){await wc.loadURL(url);h.state='Recuperado; bot pausado'}}catch(e){h.state='Reconexão falhou'}finally{pending.delete(i)}},5000)}
-async function watch(i){const h=health[i],wc=views[i].webContents;if(wc.isDestroyed()||pending.has(i)||wc.isLoadingMainFrame())return;if(!trusted(wc.getURL())){h.state='Login / navegação';return}if(h.checking)return;h.checking=true;let timer;try{await Promise.race([(async()=>{await inject(wc);const t=await wc.executeJavaScript("Number(document.getElementById('psb08')?.dataset.heartbeat||0)");if(Date.now()-t>120000)throw Error('Heartbeat atrasado');h.last=t;h.fail=0;h.state='Operacional'})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Sem resposta')),8000)})]);}catch(e){h.state=e.message;if(++h.fail>=3)recover(i)}finally{clearTimeout(timer);h.checking=false}}
+function redraw(){
+  if(quitting||!win||win.isDestroyed()||win.isMinimized())return
+  layout()
+  for(const wc of [win.webContents,...views.map(v=>v.webContents)]){
+    if(!wc.isDestroyed()&&!wc.isCrashed())wc.invalidate()
+  }
+}
+function restoreGrid(){
+  if(quitting||win.isDestroyed())return
+  page='game'
+  focus=-1
+  win.restore()
+  win.show()
+  redraw()
+  // Recreate only the local controls. Keep all account views and timers.
+  win.loadFile('index.html').catch(()=>{})
+  views.forEach((_,i)=>void watch(i))
+}
+function installRecovery(){
+  win.on('restore',redraw)
+  win.on('show',redraw)
+  let lastShell=0
+  win.webContents.on('render-process-gone',()=>{
+    if(quitting||Date.now()-lastShell<30000)return
+    lastShell=Date.now()
+    page='game'
+    focus=-1
+    layout()
+    setTimeout(()=>{if(!quitting&&!win.isDestroyed())win.loadFile('index.html').catch(()=>{})},1200)
+  })
+  app.on('child-process-gone',(_,details)=>{
+    if(quitting||details.type!=='GPU')return
+    for(const h of health)note(h,'Reinício gráfico')
+    setTimeout(redraw,1500)
+  })
+}
+function note(h,event){
+  h.event=new Date().toLocaleTimeString('pt-BR')+' · '+event
+}
+function recover(i){
+  const h=health[i],wc=views[i].webContents
+  if(quitting||wc.isDestroyed()||pending.has(i)||Date.now()<h.retry)return
+  if(wc.getURL()&&!trusted(wc.getURL()))return
+  const generation=h.generation
+  h.retry=Date.now()+90000
+  pending.add(i)
+  note(h,h.state)
+  h.state='Verificando reconexão'
+  setTimeout(async()=>{
+    try{
+      if(quitting||wc.isDestroyed()||generation!==h.generation)return
+      if(wc.getURL()&&!trusted(wc.getURL()))return
+      if(!wc.isCrashed()&&!wc.isLoadingMainFrame()){
+        const x=await checkPage(wc,3000).catch(()=>null)
+        if(x){
+          try{
+            const state=assess(h,x,Date.now())
+            if(!h.loadFailed||x.login||x.game){
+              h.state=state;h.fail=0;return
+            }
+          }catch{}
+        }
+      }
+      if(quitting||wc.isDestroyed()||generation!==h.generation||(wc.getURL()&&!trusted(wc.getURL())))return
+      h.state='Reabrindo jogo'
+      h.fail=0
+      note(h,'Reconexão automática')
+      wc.loadURL(url).catch(()=>{h.state='Falha ao reconectar';h.loadFailed=true})
+    }finally{pending.delete(i)}
+  },3000+i*1600)
+}
+async function watch(i){
+  const h=health[i],wc=views[i].webContents
+  if(quitting||wc.isDestroyed()||pending.has(i)||h.checking)return
+  if(!trusted(wc.getURL())&&wc.getURL()){h.state='Login / navegação';return}
+  if(wc.isCrashed()||h.loadFailed){recover(i);return}
+  if(wc.isLoadingMainFrame()){
+    h.loadingSince??=Date.now()
+    if(Date.now()-h.loadingSince>90000&&h.seenGame){h.state='Carregamento travado';recover(i)}
+    return
+  }
+  h.loadingSince=null
+  if(!trusted(wc.getURL()))return
+  h.checking=true
+  const generation=h.generation
+  try{
+    const x=await checkPage(wc)
+    if(generation!==h.generation||quitting)return
+    if(!x.beat&&x.game)void inject(wc)
+    h.state=assess(h,x,Date.now())
+    h.last=x.beat
+    h.fail=0
+  }catch(e){
+    if(generation!==h.generation||quitting)return
+    h.state=['Tela vazia','Automação sem resposta'].includes(e.message)?e.message:'Sem resposta'
+    if(++h.fail>=3)recover(i)
+  }finally{h.checking=false}
+}

@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['ca
 summary.textContent='Editar nome e ajuda de login'
 edit.append(summary,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs();edit.open=false}));a.append(h,health,button('Abrir jogo / login',()=>go('game',i)),button('Configurações',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)),edit);$('accounts').append(a)}go('game').catch(e=>msg(e.message));
 
-let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark'};function applyPrefs(){$('updateChannel').value=prefs.channel||'stable';document.body.classList.toggle('light',prefs.theme==='light');prefs.names.forEach((n,i)=>{$('name'+i).textContent=n;$('rename'+i).value=n;$('account').options[i].textContent=n;$('focus').options[i+1].textContent=n})}deck.prefs().then(x=>{prefs=x;applyPrefs()}).catch(e=>msg(e.message));$('appearance').onclick=async()=>{try{prefs.theme=prefs.theme==='dark'?'light':'dark';await deck.preferences(prefs);applyPrefs()}catch(e){msg(e.message)}};async function healthRefresh(){try{const h=await deck.health();h.forEach((x,i)=>{$('health'+i).textContent=x.state})}catch{}}setInterval(()=>{if(page==='accounts')healthRefresh()},5000);healthRefresh();
+let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark'};function applyPrefs(){$('updateChannel').value=prefs.channel||'stable';document.body.classList.toggle('light',prefs.theme==='light');prefs.names.forEach((n,i)=>{$('name'+i).textContent=n;$('rename'+i).value=n;$('account').options[i].textContent=n;$('focus').options[i+1].textContent=n})}deck.prefs().then(x=>{prefs=x;applyPrefs()}).catch(e=>msg(e.message));$('appearance').onclick=async()=>{try{prefs.theme=prefs.theme==='dark'?'light':'dark';await deck.preferences(prefs);applyPrefs()}catch(e){msg(e.message)}};async function healthRefresh(){try{const h=await deck.health();h.forEach((x,i)=>{$('health'+i).textContent=[x.state,x.event].filter(Boolean).join(' · ')})}catch{}}setInterval(()=>{if(page==='accounts')healthRefresh()},5000);healthRefresh();
 
 $('updateCheck').onclick=async()=>{try{const d=await deck.updateCheck();if(d.ready){if(confirm('Instalar a atualização beta e reiniciar?'))await deck.updateInstall()}else alert(d.status)}catch(e){msg(e.message)}};
 
@@ -192,7 +192,7 @@ async function dashboard(){
       const x=await deck.farmSnapshot(i).catch(()=>null)
       state.textContent=x?captureStates[x.reason]||'Aguardando dados':'Aguardando o jogo'
       state.dataset.live=String(!!x?.captureOn)
-      node.textContent=x?[x.hunt||'Sem hunt',rateSummary(x),x.captureClicks+' cliques · '+x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):''
+      node.textContent=x?[x.hunt||'Sem hunt',rateSummary(x),'Último clique: '+(x.lastThrow?new Date(x.lastThrow).toLocaleTimeString('pt-BR'):'nenhum nesta sessão')+' · Alvos: '+(x.targets||0),x.captureClicks+' cliques · '+x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):''
       const toggle=$('catch'+i)
       toggle.disabled=!x||['rule','travel'].includes(x.reason)
       toggle.textContent=x?.captureOn?'Pausar Auto Catch':'Retomar Auto Catch'

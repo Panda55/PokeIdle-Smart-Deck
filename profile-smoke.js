@@ -32,6 +32,19 @@ app.whenReady().then(async()=>{
   assert.equal(mode.apply(false).held,false)
   mode.apply(true)
   mode.release()
+  const {checkPage,assess}=require('./monitor')
+  await Promise.all(windows.map(async w=>{
+    const wc=w.webContents
+    wc.invalidate()
+    const h={}
+    await wc.executeJavaScript("document.body.innerHTML='<div id=hud-hunt>Game</div><div id=psb08></div>';document.getElementById('psb08').dataset.heartbeat=Date.now();true")
+    assert.equal(assess(h,await checkPage(wc),Date.now()),'Operacional')
+    await wc.executeJavaScript("document.getElementById('hud-hunt').remove()")
+    const blank=await checkPage(wc)
+    assert.throws(()=>assess(h,blank,Date.now()),/Tela vazia/)
+    await wc.loadURL('http://127.0.0.1:31843/')
+    assert.equal(await wc.executeJavaScript('localStorage.getItem("demo")'),String(windows.indexOf(w)+1))
+  }))
   // Regression for isolated market activation.
   const {invokeRule}=require('./rule-bridge')
   const wc=windows[0].webContents

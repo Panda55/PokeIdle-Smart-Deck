@@ -210,11 +210,12 @@ last=now
 entry.at=now
 entry.count++
 button.click()
+lastThrow=Date.now()
 throws++
 log('Captura: '+entry.name)
 if(eligible.length>1||entry.count<max)scheduleThrow(gap)
 }
-let throwTimer,waveUntil=0
+let throwTimer,waveUntil=0,lastThrow=0
 function scheduleThrow(delay){
   clearTimeout(throwTimer)
   throwTimer=setTimeout(tryCatch,Math.max(10,Math.ceil(delay)))
@@ -269,7 +270,7 @@ function tick(){
     else tryCatch()
     const rates=sample()
     const captureOn=catching()&&!busy&&!armed
-    host.dataset.farmSnapshot=JSON.stringify({hunt:current(),active,busy,captureOn,reason:captureReason(),xp:rates?.xp,kills:rates?.kills,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
+    host.dataset.farmSnapshot=JSON.stringify({hunt:current(),active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),xp:rates?.xp,kills:rates?.kills,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
     $('current').textContent='Atual: '+current()
     $('status').textContent=statusText()
     if(active&&!busy&&!armed&&$('auto').checked&&Date.now()>=next)run(true)
@@ -277,5 +278,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 9 carregado')
+log('Smart Deck 1.5 beta 10 carregado')
 })();
