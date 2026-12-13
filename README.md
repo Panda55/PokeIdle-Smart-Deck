@@ -1,6 +1,6 @@
 # Smart Deck
 
-Gerenciador independente de até quatro contas de PokeIdle no Windows x64. Esta branch prepara a versão 1.5.0-beta.12. A estável 1.4.1 permanece separada.
+Gerenciador independente de até quatro contas de PokeIdle no Windows x64. Esta branch prepara a versão 1.5.0-beta.13. A estável 1.4.1 permanece separada.
 
 ## Escolha a edição
 

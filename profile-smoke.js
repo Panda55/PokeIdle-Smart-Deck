@@ -80,6 +80,44 @@ app.whenReady().then(async()=>{
   const wc=windows[0].webContents
   const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
   await wc.executeJavaScript('(()=>{'+script+'\n})()')
+  // Exercise reward collection, full log redraw and adaptive selection without network.
+  const huntResult=await wc.executeJavaScript(`(async()=>{
+    const host=document.getElementById('psb08')
+    const original=Date.now
+    let now=original()
+    Date.now=()=>now
+    try{
+      document.body.insertAdjacentHTML('beforeend','<div id="hud-hunt"></div><div id="hud-log"></div>')
+      const hud=document.getElementById('hud-hunt'),log=document.getElementById('hud-log')
+      const read=()=>host.strategy('read').sample
+      host.strategy('plan',{learn:true,mode:'xp',table:'kanto;A;10;1;0;0\\nkanto;B;10;999;0;0'})
+      async function visit(name,value){
+        hud.textContent=name+' · nível 10'
+        log.replaceChildren()
+        read()
+        const line='<div>Alvo derrotado! +50 xp treinador, +'+value+' xp pokemon</div>'
+        for(let i=0;i<6;i++){
+          now+=10000
+          log.insertAdjacentHTML('afterbegin',line)
+          await Promise.resolve()
+          log.innerHTML=log.innerHTML
+          await Promise.resolve()
+          read()
+        }
+        return read()
+      }
+      const a=await visit('A',200),b=await visit('B',100)
+      host.shadowRoot.getElementById('scan').click()
+      await Promise.resolve()
+      return [a.xp,b.xp,b.trainer,host.shadowRoot.getElementById('best').textContent]
+    }finally{
+      Date.now=original
+      document.getElementById('hud-hunt')?.remove()
+      document.getElementById('hud-log')?.remove()
+    }
+  })()`)
+  assert.deepEqual(huntResult.slice(0,3),[72000,36000,18000])
+  assert.match(huntResult[3],/^A Nv 10/)
   const rule={kind:'buy',item:'Boss Token',limit:7}
   await wc.executeJavaScript(`(()=>{
     const el=document.createElement('section')

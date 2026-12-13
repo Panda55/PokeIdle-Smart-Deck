@@ -21,6 +21,8 @@ planPanel.innerHTML=`
 <details open><summary>Rotas e rendimentos</summary>
 <p>Uma hunt liberada por linha, incluindo a atual. Use os rendimentos horários medidos para seu time. O híbrido dá peso igual a cada indicador em relação ao melhor valor cadastrado.</p>
 <label>Objetivo <select id="goal"><option value="xp">XP</option><option value="shiny">Shiny</option><option value="outland">Outland · RMT líquido</option><option value="hybrid">Híbrido</option></select></label>
+<label><input type="checkbox" id="learn"> Usar XP medido no Auto Hunt (objetivo XP)</label>
+<p>Visite duas rotas salvas nesta conta. O Deck compara o XP/h do Pokémon nos últimos 5 minutos de cada visita. As medições valem por 30 minutos nesta sessão. Para viajar, ative o Auto Hunt. Ao trocar de time ou bônus, recarregue a conta para reiniciar as medições.</p>
 <p>Região; espécie; nível da hunt; XP/h; shinies esperados/h; gemas líquidas/h</p>
 <details><summary>Medir a hunt atual e estimar o retorno de um drop</summary>
 <p>Observe a mesma hunt por pelo menos um minuto e três abates. O cálculo usa o XP do Pokémon nas novas linhas de combate. Confira a região antes de incluir a rota.</p>
@@ -93,6 +95,7 @@ async function loadPlan(){
     if(i!==idx())return
     $('routes').value=data.table
     $('goal').value=data.mode
+    $('learn').checked=data.learn===true
     $('savePlan').disabled=false
     refreshRule()
   }catch(e){if(i===idx())$('planMsg').textContent=e.message}
@@ -104,7 +107,7 @@ $('savePlan').onclick=async()=>{
   try{
     const table=$('routes').value
     const count=routes(table).length
-    await deck.strategy(i,'plan',{table,mode:$('goal').value})
+    await deck.strategy(i,'plan',{table,mode:$('goal').value,learn:$('learn').checked})
     if(i===idx())$('planMsg').textContent=count===1?'1 rota salva':count+' rotas salvas'
   }catch(e){if(i===idx())$('planMsg').textContent=e.message}
 }
@@ -180,7 +183,9 @@ const captureStates={
 }
 function rateSummary(x){
   const fmt=n=>n.toLocaleString('pt-BR')
-  return x.kills>0?fmt(x.xp)+' XP/h · '+fmt(x.kills)+' abates/h':'Medindo XP e abates…'
+  if(!x.kills)return 'Medindo · '+(x.seconds||0)+' s (mín. 60) · '+(x.count||0)+' abates (mín. 3)'
+  return 'XP/h · Pokémon '+fmt(x.xp)+' · Treinador '+fmt(x.trainer)+' · Total '+fmt(x.total)+
+    '\n'+fmt(x.kills)+' abates/h · '+fmt(x.perKill)+' XP Pokémon/abate · Em 30 min ≈ '+fmt(Math.round(x.xp/2))+' XP Pokémon'
 }
 let dashboardBusy=false
 async function dashboard(){

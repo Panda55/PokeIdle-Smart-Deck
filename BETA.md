@@ -1,4 +1,4 @@
-# Smart Deck 1.5.0-beta.12 · Windows x64
+# Smart Deck 1.5.0-beta.13 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
 
@@ -15,3 +15,11 @@ Versão de avaliação para o canal de testes. A instalação não inclui cobran
 Use Ctrl + Shift + G para reorganizar janelas ausentes. O horário do último clique comprova uma tentativa, sem garantir captura. Segundo plano permite apagar o monitor. O computador precisa permanecer acordado. Fechar a janela mantém o Deck na bandeja. Para encerrar, selecione Sair.
 
 Se a conexão cair, abra Contas e confira a situação de cada sessão. Após reconexão, valide as pausas e regras antes de retomar. A sessão pode expirar por decisão do jogo. Em Ajuda, gere o diagnóstico somente se precisar dele e revise antes de compartilhar. Ele não inclui credenciais nem conversa do jogo.
+
+## XP automático na beta 13
+
+Em Configurações → Rotas, escolha XP e salve duas ou mais hunts liberadas. Pode usar zero nos rendimentos desconhecidos. Marque **Usar XP medido no Auto Hunt** e salve. Visite cada hunt por pelo menos 60 segundos e três abates. Confira **Analisar hunt** antes de ativar viagens. Somente as rotas salvas com amostras recentes participam. Empate mantém a hunt atual.
+
+O painel mostra o ritmo real de cada conta mesmo com o Auto Hunt desligado. O cálculo divide o XP recebido pelo tempo observado em horas. A previsão de 30 minutos pressupõe ritmo constante. O total soma treinador e Pokémon, mas a classificação usa apenas o Pokémon. O diagnóstico do /Hunt mostra uma classificação por simulação, com abates observados à parte. Os resultados podem divergir.
+
+A janela cobre até cinco minutos. Interrupções superiores a 15 segundos reiniciam a amostra. Um histórico redesenhado com recompensas idênticas pode subestimar abates. O Deck guarda até 64 medições em memória por conta por até 30 minutos de validade. Recarregue a conta ao mudar de time ou bônus para recomeçar. A tabela manual permanece intacta.

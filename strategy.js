@@ -61,3 +61,62 @@ function inspectOrder(rule,action,lines) {
 }
 function orderAllowed(rule,action,lines){return inspectOrder(rule,action,lines).ok}
 if(typeof module!=='undefined')module.exports={routes,rank,shinyChance,preyCost,orderAllowed,inspectOrder}
+
+// Only numeric rewards leave the log parser. Ignore pre-existing rows on attach.
+function battleRewards(text){
+  const rewards=[]
+  const pattern=/derrotad[oa]!\s*\+(\d{1,3}(?:\.\d{3})+|\d+)\s*XP\s+treinador,\s*\+(\d{1,3}(?:\.\d{3})+|\d+)\s*XP\s+pok[eé]mon/gi
+  for(const m of text.matchAll(pattern)){
+    const pair=m.slice(1).map(x=>Number(x.replaceAll('.','')))
+    if(pair.every(n=>Number.isSafeInteger(n)&&n<=1e12))rewards.push(pair)
+  }
+  return rewards
+}
+
+function rewardDelta(before,after){
+  // A complete DOM redraw can include old rewards. Treat ambiguous repeats conservatively.
+  const counts=new Map()
+  for(const pair of before)counts.set(String(pair),(counts.get(String(pair))||0)+1)
+  return after.filter(pair=>{
+    const key=String(pair),n=counts.get(key)
+    if(!n)return true
+    counts.set(key,n-1)
+    return false
+  })
+}
+
+function xpWindow(start){
+  const buckets=new Map()
+  let last=start
+  return function update(now,pairs=[]){
+    if(now<last||now-last>15000){start=now;buckets.clear();pairs=[]}
+    last=now
+    const second=Math.floor(now/1000)
+    const first=Math.max(start,(second-299)*1000)
+    for(const key of buckets.keys()){
+      if(key>=second-299)break
+      buckets.delete(key)
+    }
+    if(pairs.length){
+      const b=buckets.get(second)||[0,0,0]
+      for(const [trainer,pokemon] of pairs){b[0]+=trainer;b[1]+=pokemon;b[2]++}
+      buckets.set(second,b)
+    }
+    let t=0,p=0,count=0
+    for(const b of buckets.values()){t+=b[0];p+=b[1];count+=b[2]}
+    const elapsed=now-first,progress={seconds:Math.floor(elapsed/1000),count}
+    if(elapsed<60000||count<3)return progress
+    const hourly=n=>Math.round(n*3600000/elapsed)
+    return {...progress,xp:hourly(p),trainer:hourly(t),total:hourly(t+p),kills:hourly(count),perKill:Math.round(p/count)}
+  }
+}
+
+// In adaptive mode compare measured routes only. Keep manual rates intact.
+function observedRoutes(rows,history,now){
+  return rows.flatMap(row=>{
+    const sample=history.get(row.name.toLowerCase()+'@'+row.level)
+    if(!sample||now<sample.at||now-sample.at>1800000)return []
+    return [{...row,xp:sample.xp}]
+  })
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{battleRewards,rewardDelta,xpWindow,observedRoutes})
