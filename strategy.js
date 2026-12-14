@@ -120,3 +120,22 @@ function observedRoutes(rows,history,now){
   })
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{battleRewards,rewardDelta,xpWindow,observedRoutes})
+
+// Rank nearby unlocked maps for a short field trial. The live rates decide the winner.
+function huntTrials(rows,base,player,live){
+  const reward=n=>n<=150?Math.floor(6*n*n/10)+8:Math.round(13500*(n/150)**1.25)
+  const cap=Math.min(player,base.level*2)
+  const eligible=rows.filter(r=>r.level>0&&r.level<=cap&&r.level>=base.level*.5&&
+    r.slug!==base.slug&&rows.filter(x=>x.level===r.level&&x.name===r.name).length===1)
+  const picks=[]
+  for(const ratio of [1.25,.8,1.7]){
+    const target=Math.min(cap,base.level*ratio)
+    const r=eligible.filter(x=>!picks.some(y=>y.slug===x.slug)).sort((a,b)=>Math.abs(a.level-target)-Math.abs(b.level-target))[0]
+    if(!r)continue
+    const seconds=3600/live.kills*Math.max(.75,r.level/base.level)
+    const estimate=Math.round(live.perKill*reward(r.level)/reward(base.level)*3600/seconds)
+    picks.push({...r,estimate})
+  }
+  return picks.sort((a,b)=>b.estimate-a.estimate)
+}
+if(typeof module!=='undefined')module.exports.huntTrials=huntTrials

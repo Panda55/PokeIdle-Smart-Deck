@@ -57,15 +57,19 @@ $('updateChannel').onchange=async()=>{try{prefs.channel=$('updateChannel').value
 
 const farmPanel=document.createElement('article');const farmTitle=document.createElement('h2');farmTitle.textContent='Telemetria de farm';const farmText=document.createElement('pre');farmPanel.append(farmTitle,farmText);$('settings').append(farmPanel);
 let farmReading=false;
-async function refreshFarm(){if(page!=='settings'||farmReading)return;farmReading=true;const i=idx();try{const x=await deck.farmSnapshot(i);if(i!==idx()||page!=='settings')return;farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
+async function refreshFarm(){if(page!=='settings'||farmReading)return;farmReading=true;const i=idx();try{const x=await deck.farmSnapshot(i);if(i!==idx()||page!=='settings')return;$('huntNote').textContent=x?.recommendation||'';farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
 setInterval(refreshFarm,3000);$('account').addEventListener('change',()=>{farmText.textContent='Aguardando dados da conta';refreshFarm()});
 
 const planPanel=document.createElement('article')
 planPanel.id='plan'
 planPanel.innerHTML=`
 <details open><summary>Rotas e rendimentos</summary>
+<p>O Deck identifica o Pokémon ativo e testa até três áreas liberadas na região atual, além da hunt inicial. Cada visita dura pelo menos um minuto. A busca ativa as automações desta conta, incluindo a captura se habilitada.</p>
+<div class="bar"><button id="discover">Iniciar busca automática de XP</button><button id="haltHunt">Pausar tudo nesta conta</button></div>
+<output id="huntNote"></output>
+<details><summary>Outros objetivos e rotas manuais</summary>
 <p>Uma hunt liberada por linha, incluindo a atual. Use os rendimentos horários medidos para seu time. O híbrido dá peso igual a cada indicador em relação ao melhor valor cadastrado.</p>
-<label>Objetivo <select id="goal"><option value="xp">XP</option><option value="shiny">Shiny</option><option value="outland">Outland · RMT líquido</option><option value="hybrid">Híbrido</option></select></label>
+<label>Objetivo <select id="goal"><option value="smart">XP automático sem cadastro</option><option value="xp">XP</option><option value="shiny">Shiny</option><option value="outland">Outland · RMT líquido</option><option value="hybrid">Híbrido</option></select></label>
 <label><input type="checkbox" id="learn"> Usar XP medido no Auto Hunt (objetivo XP)</label>
 <p>Visite duas rotas salvas nesta conta. O Deck compara o XP/h do Pokémon nos últimos 5 minutos de cada visita. As medições valem por 30 minutos nesta sessão. Para viajar, ative o Auto Hunt. Ao trocar de time ou bônus, recarregue a conta para reiniciar as medições.</p>
 <p>Região; espécie; nível da hunt; XP/h; shinies esperados/h; gemas líquidas/h</p>
@@ -81,7 +85,7 @@ planPanel.innerHTML=`
 <button id="include">Incluir medição</button></div></details>
 <textarea id="routes" rows="5" placeholder="kanto;Charmander;20;300000;0,04;0&#10;outland;Ancient Dragonair;150;250000;0,03;2"></textarea>
 <button id="savePlan">Salvar rotas nesta conta</button>
-<output id="planMsg"></output>
+</details><output id="planMsg"></output>
 </details><details open><summary>Shiny · chance de pelo menos um encontro</summary>
 <div class="bar"><label>1 em <input id="den" type="number" min="1"></label><label>Encontros <input id="tries" type="number" min="0"></label></div>
 <output id="chance"></output>
@@ -147,6 +151,17 @@ async function loadPlan(){
 }
 $('account').addEventListener('change',loadPlan)
 $('refresh').addEventListener('click',loadPlan)
+$('discover').onclick=async()=>{
+  const i=idx()
+  try{
+    const old=await deck.strategy(i,'read')
+    await deck.strategy(i,'plan',{mode:'smart',table:old.table||'',learn:old.learn})
+    await deck.command(i,'save',{auto:true})
+    await deck.command(i,'start')
+    if(i===idx()){$('goal').value='smart';$('planMsg').textContent='Busca iniciada';await read()}
+  }catch(e){if(i===idx())$('planMsg').textContent=e.message}
+}
+$('haltHunt').onclick=async()=>{await deck.command(idx(),'stop');await read()}
 $('savePlan').onclick=async()=>{
   const i=idx()
   try{

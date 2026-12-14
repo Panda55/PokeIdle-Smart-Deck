@@ -25,11 +25,13 @@ const fmt=n=>n.toLocaleString('pt-BR')+' XP/h';
 let meter,observer,progress={}
 const history=new Map()
 function measure(){
-  const node=document.getElementById('hud-log'),hunt=current()
-  if(meter?.node===node&&meter?.hunt===hunt)return
+  const node=document.getElementById('hud-log'),hunt=current(),owner=playerInfo().name
+  if(meter&&meter.owner!==owner){history.clear();trial=null}
+
+  if(meter?.node===node&&meter?.hunt===hunt&&meter.owner===owner)return
   observer?.disconnect()
   const update=xpWindow(Date.now())
-  meter={node,hunt,update}
+  meter={node,hunt,update,owner}
   if(!node||!hunt)return
   const read=nodes=>Array.from(nodes,n=>battleRewards(n.textContent||'')).flat()
   const seen=new WeakSet(node.childNodes)
@@ -100,6 +102,7 @@ host.strategy=(action,data)=>{
     if(busy)throw Error('Aguarde a análise terminar')
     routes(data.table)
     localStorage.setItem('deck15.plan',JSON.stringify(data))
+    trial=null
     plan=data
     gen++
     next=0
@@ -160,6 +163,52 @@ function ruleTick(){
   click(b,gen)
   endRule('Confirmação enviada uma vez. Confira o histórico do Mercado.')
 }
+function playerInfo(){
+  const el=document.querySelector('.ativo-info .ativo-nome')
+  const lv=el?.querySelector('.pl-lv')
+  const name=el?.textContent.replace(lv?.textContent||'','').trim()
+  return {name,level:level(lv?.textContent)}
+}
+let trial=null
+async function smartHunt(g,go){
+  const player=playerInfo(),live=sample()
+  const note=text=>{$('best').textContent=(player.name||'Auto Hunt')+' · '+text}
+  if(!player.name||!player.level||!level(current())){note('Aguardando Pokémon e hunt');return}
+  if(trial&&(!same(trial.here,current())||Date.now()-trial.started>1800000))trial=null
+  if(!go){note(trial?.summary||'Ative a busca para testar mapas automaticamente');return}
+  if(!trial){
+    if(!live||!live.xp){note('Medindo a hunt inicial · '+progress.count+' abates');return}
+    if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g)
+    const input=await wait(()=>find('#f-mapa'),g)
+    if(input.value){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}
+    await sleep(700)
+    check(g)
+    const region=find('.mapa-reg-bt[aria-selected="true"]')?.dataset.regiao
+    if(!region||region==='outland')throw Error('Abra a região normal da hunt atual')
+    const rows=[...document.querySelectorAll('button.ml-linha[data-slug]')]
+      .filter(e=>visible(e)&&!e.disabled&&!e.classList.contains('travada')&&e.getAttribute('aria-disabled')!=='true')
+      .map(e=>({region,slug:e.dataset.slug,name:e.querySelector('.ml-nome')?.textContent.trim(),level:level(e.querySelector('.ml-nv')?.textContent)}))
+      .filter(r=>r.name&&r.level&&r.slug)
+    const matches=rows.filter(r=>same(r,current()))
+    if(playerInfo().name!==player.name||matches.length!==1||!same(live,current()))throw Error('Mapa atual não identificado com segurança')
+    const here=matches[0]
+    trial={here,queue:huntTrials(rows,here,player.level,live),scores:new Map(),started:Date.now()}
+  }
+  const t=trial
+  if(!live&&progress.seconds<60){note('Medindo '+t.here.name);return}
+  t.scores.set(t.here.slug,{...t.here,xp:live?.xp||0,kills:live?.kills||0})
+  const best=[...t.scores.values()].sort((a,b)=>b.xp-a.xp||b.kills-a.kills)[0]
+  if(!best?.xp){note('Aguardando novos abates');return}
+  const test=t.queue.shift()
+  const target=test||best
+  t.summary=best.name+' · '+fmt(best.xp)+' · '+best.kills+' abates/h · '+(3600/best.kills).toFixed(1)+' s/abate'+
+    (test?' | Testando '+test.name+' ≈ '+fmt(test.estimate):' | Melhor de '+t.scores.size)
+  note(t.summary)
+  if(same(target,current())||(!test&&live&&target.xp<=live.xp*(1+num('gain',0,100,0)/100)))return
+  await travel({...target,owner:player.name},g)
+  t.here=target
+  log(t.summary)
+}
 async function analyze(g){
   check(g)
   let rows=routes(plan.table)
@@ -181,8 +230,8 @@ async function analyze(g){
 }
 function area(t){const a=[...document.querySelectorAll('button.ml-linha[data-slug]')].filter(e=>visible(e)&&norm(e.querySelector('.ml-nome')?.textContent)===norm(t.name)&&level(e.querySelector('.ml-nv')?.textContent)===t.level);return a.length===1?a[0]:null}
 async function openArea(t,g){if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g);const reg=await wait(()=>[...document.querySelectorAll('.mapa-reg-bt[data-regiao]')].find(e=>visible(e)&&norm(e.dataset.regiao)===t.region),g);if(reg.getAttribute('aria-selected')!=='true')click(reg,g);await sleep(1000);check(g);const s=await wait(()=>find('#f-mapa'),g);s.value=t.name;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return await wait(()=>area(t),g)}
-async function travel(t,g){const end=Date.now()+120000;const limit=Math.floor(num('max',1,24,24));let clicks=0;await openArea(t,g);while(Date.now()<end&&clicks<limit){check(g);if(!active||!$('auto').checked)throw Error('Viagem cancelada');if(same(t,current()))break;let a=area(t);if(!a)a=await openArea(t,g);check(g);if(same(t,current()))break;if(!a.disabled&&a.getAttribute('aria-disabled')!=='true'){click(a,g);clicks++;log('Viagem: clique '+clicks+'/'+limit)}else log('Aguardando cooldown do botão');const until=Math.min(end,Date.now()+num('retry',3,60,5)*1000);while(Date.now()<until){check(g);if(same(t,current()))break;$('travel').textContent='Viagem: '+clicks+'/'+limit+' | próximo clique em '+Math.ceil((until-Date.now())/1000)+'s';await sleep(250)}if(same(t,current()))break}if(!same(t,current()))throw Error('Viagem não confirmada; limite atingido');changes++;$('travel').textContent='Viagens confirmadas: '+changes;log('Hunt confirmada: '+t.name)}
-async function run(go){if(busy||armed)return;busy=true;const g=gen;try{const result=await analyze(g);check(g);if(!result)return;const {best,gain}=result;if(go&&active&&$('auto').checked&&!same(best,current())&&gain!==null&&gain>0&&gain>=num('gain',0,100,0))await travel(best,g);else log(same(best,current())?'Já está na melhor hunt.':'Análise concluída; sem viagem.')}catch(e){log(e.message);if(g===gen){$('auto').checked=false;$('auto').dispatchEvent(new Event('change'));log('Auto Hunt desativado para verificação.')}}finally{busy=false;next=Date.now()+num('interval',60,3600,60)*1000}}
+async function travel(t,g){const end=Date.now()+120000;const limit=Math.floor(num('max',1,24,24));let clicks=0;await openArea(t,g);while(Date.now()<end&&clicks<limit){check(g);if(!active||!$('auto').checked)throw Error('Viagem cancelada');if(same(t,current()))break;let a=area(t);if(!a)a=await openArea(t,g);check(g);if(same(t,current()))break;if(t.owner&&(playerInfo().name!==t.owner||a.dataset.slug!==t.slug||a.classList.contains('travada')||a.getAttribute('aria-disabled')==='true'))throw Error('Pokémon ou mapa mudou. Viagem cancelada.');if(!a.disabled&&a.getAttribute('aria-disabled')!=='true'){click(a,g);clicks++;log('Viagem: clique '+clicks+'/'+limit)}else log('Aguardando cooldown do botão');const until=Math.min(end,Date.now()+num('retry',3,60,5)*1000);while(Date.now()<until){check(g);if(same(t,current()))break;$('travel').textContent='Viagem: '+clicks+'/'+limit+' | próximo clique em '+Math.ceil((until-Date.now())/1000)+'s';await sleep(250)}if(same(t,current()))break}if(!same(t,current()))throw Error('Viagem não confirmada; limite atingido');changes++;$('travel').textContent='Viagens confirmadas: '+changes;log('Hunt confirmada: '+t.name)}
+async function run(go){if(busy||armed)return;busy=true;const g=gen;try{if(plan.mode==="smart"){await smartHunt(g,go);return}const result=await analyze(g);check(g);if(!result)return;const {best,gain}=result;if(go&&active&&$('auto').checked&&!same(best,current())&&gain!==null&&gain>0&&gain>=num('gain',0,100,0))await travel(best,g);else log(same(best,current())?'Já está na melhor hunt.':'Análise concluída; sem viagem.')}catch(e){log(e.message);if(g===gen){if(plan.mode==='smart')$('best').textContent='Busca interrompida · '+e.message;$('auto').checked=false;$('auto').dispatchEvent(new Event('change'));log('Auto Hunt desativado para verificação.')}}finally{busy=false;next=Date.now()+(plan.mode==='smart'?5000:num('interval',60,3600,60)*1000)}}
 function captureTick(){const chips=[...document.querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));$('stock').textContent=stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível';const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
 const live=new Set(all.map(t=>t.dataset.slot))
 for(const k of attempts.keys())if(!live.has(k))attempts.delete(k)
@@ -294,7 +343,7 @@ function tick(){
     else tryCatch()
     sample()
     const captureOn=catching()&&!busy&&!armed
-    host.dataset.farmSnapshot=JSON.stringify({hunt:current(),active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
+    host.dataset.farmSnapshot=JSON.stringify({hunt:current(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
     $('current').textContent='Atual: '+current()
     $('status').textContent=statusText()
     if(active&&!busy&&!armed&&$('auto').checked&&Date.now()>=next)run(true)
@@ -302,5 +351,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 14 carregado')
+log('Smart Deck 1.5 beta 15 carregado')
 })();

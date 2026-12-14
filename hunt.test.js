@@ -39,3 +39,12 @@ test('Adaptive ranking excludes unknown and expired samples without editing manu
   assert.equal(rows[0].xp,999)
   assert.equal(measured[1].rmt,2)
 })
+const {huntTrials}=require('./strategy')
+test('No-entry hunt trials skip duplicates, current, high and distant levels',()=>{
+  const rows=[10,12,8,15,15,3,30,18,11].map((level,i)=>({level,name:'m'+level,slug:String(i)}))
+  const picks=huntTrials(rows,rows[0],16,{perKill:200,kills:360})
+  assert.equal(picks.length,3)
+  assert.deepEqual(picks.map(x=>x.level).sort((a,b)=>a-b),[8,11,12])
+  assert.equal(picks[0].estimate,82941)
+  assert.deepEqual(huntTrials([rows[0]],rows[0],16,{perKill:200,kills:360}),[])
+})
