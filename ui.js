@@ -1,6 +1,51 @@
-const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<6?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}async function go(p,f=Number($('focus').value)){page=p;msg('');$('focus').value=String(f);await deck.layout(p,f);$('content').hidden=p==='game';$('accounts').hidden=p!=='accounts';$('help').hidden=p!=='help';$('settings').hidden=p!=='settings';$('title').textContent=p==='help'?'Guia e suporte':p==='accounts'?'Suas contas':'Configurações';document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('selected',b.dataset.page===p));if(p==='settings'){await read();loadPlan()}else if(p==='accounts')dashboard()}document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar automações'],['stop','Pausar tudo'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;const edit=document.createElement('details'),summary=document.createElement('summary')
+const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<6?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}
+let compact=localStorage.getItem('deck.compact')==='1',destination='game'
+function paintRail(){
+  document.body.classList.toggle('compact',compact)
+  $('collapse').setAttribute('aria-expanded',String(!compact))
+  $('collapse').title=compact?'Expandir menu':'Recolher menu'
+  $('collapse').setAttribute('aria-label',$('collapse').title)
+}
+paintRail()
+$('collapse').onclick=async()=>{
+  compact=!compact
+  paintRail()
+  localStorage.setItem('deck.compact',compact?'1':'0')
+  await deck.layout(page,Number($('focus').value),compact)
+}
+async function go(key,f=Number($('focus').value)){
+  const p=['opt','stats'].includes(key)?'settings':key
+  const changed=page!==p
+  destination=key
+  page=p
+  msg('')
+  $('focus').value=String(f)
+  await deck.layout(p,f,compact)
+  if(destination!==key)return
+  $('content').hidden=p==='game'
+  for(const id of ['accounts','help','settings'])$(id).hidden=p!==id
+  document.querySelectorAll('[data-page]').forEach(b=>{
+    const active=b.dataset.page===key
+    b.classList.toggle('selected',active)
+    if(active){
+      b.setAttribute('aria-current','page')
+      $('title').textContent=$('where').textContent=b.title
+    }else b.removeAttribute('aria-current')
+  })
+  if(key==='opt')$('dividers').querySelector('summary').after($('viewTools'))
+  else $('visualBar').append($('viewTools'))
+  $('content').scrollTop=0
+  if(p==='settings'){
+    sections.hidden=key!=='settings'
+    Array.from(sections.children).forEach((el,i)=>el.hidden=i>=4)
+    showSection(key==='stats'?5:key==='opt'?4:0)
+    if(key==='stats')refreshFarm()
+    if(changed){await read();loadPlan()}
+  }else if(p==='accounts')dashboard()
+}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page).catch(e=>msg(e.message)));$('focus').onchange=()=>go('game').catch(e=>msg(e.message));$('account').onchange=read;$('refresh').onclick=read;$('form').onsubmit=async e=>{e.preventDefault();try{await deck.command(idx(),'save',values());await read()}catch(e){msg(e.message)}};$('all').onclick=async()=>{if(!$('form').reportValidity()||!confirm('Aplicar estas configurações às quatro contas?'))return;const s=values(),results=await Promise.allSettled([0,1,2,3].map(i=>deck.command(i,'save',s)));msg(results.map((r,i)=>`Conta ${i+1}: ${r.status==='fulfilled'?'salva':r.reason.message}`).join(' | '))};for(const [a,t] of [['start','Ativar automações'],['stop','Pausar tudo'],['scan','Analisar hunt']])$('actions').append(button(t,async()=>{await deck.command(idx(),a);await read()}));for(let i=0;i<4;i++){const a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p');h.textContent='Conta '+(i+1);p.textContent='Sessão independente. Use o botão Google do próprio jogo. Se o Google bloquear o navegador incorporado, o login não poderá ser concluído aqui.';h.id='name'+i;const name=document.createElement('input');name.maxLength=40;name.id='rename'+i;name.placeholder='Nome da conta';const health=document.createElement('p');health.id='health'+i;const edit=document.createElement('details'),summary=document.createElement('summary')
 summary.textContent='Editar nome e ajuda de login'
-edit.append(summary,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs();edit.open=false}));a.append(h,health,button('Abrir jogo / login',()=>go('game',i)),button('Configurações',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)),edit);$('accounts').append(a)}go('game').catch(e=>msg(e.message));
+edit.append(summary,p,name,button('Salvar nome',async()=>{prefs.names[i]=name.value.trim()||'Conta '+(i+1);await deck.preferences(prefs);applyPrefs();edit.open=false}));a.append(h,health,button('Abrir jogo / login',()=>go('game',i)),button('Farm Automático',()=>{$('account').value=i;return go('settings')}),button('Recarregar',()=>deck.reload(i)),edit);$('accounts').append(a)}go('game').catch(e=>msg(e.message));
 
 let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark'};function applyPrefs(){$('updateChannel').value=prefs.channel||'stable';document.body.classList.toggle('light',prefs.theme==='light');prefs.names.forEach((n,i)=>{$('name'+i).textContent=n;$('rename'+i).value=n;$('account').options[i].textContent=n;$('focus').options[i+1].textContent=n})}deck.prefs().then(x=>{prefs=x;applyPrefs()}).catch(e=>msg(e.message));$('appearance').onclick=async()=>{try{prefs.theme=prefs.theme==='dark'?'light':'dark';await deck.preferences(prefs);applyPrefs()}catch(e){msg(e.message)}};async function healthRefresh(){try{const h=await deck.health();h.forEach((x,i)=>{$('health'+i).textContent=[x.state,x.event].filter(Boolean).join(' · ')})}catch{}}setInterval(()=>{if(page==='accounts')healthRefresh()},5000);healthRefresh();
 

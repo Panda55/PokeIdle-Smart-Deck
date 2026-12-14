@@ -1,4 +1,4 @@
-# Smart Deck 1.5.0-beta.13 · Windows x64
+# Smart Deck 1.5.0-beta.14 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
 
@@ -6,7 +6,7 @@ Versão de avaliação para o canal de testes. A instalação não inclui cobran
 
 1. Compare o SHA256 do instalador com o valor de SHA256.txt. No PowerShell, use Get-FileHash com o caminho do EXE. A beta de avaliação não tem assinatura Authenticode. Não desative as proteções do Windows.
 2. Abra Contas, entre em uma conta pelo login do jogo e confira o estoque. O Auto Catch vem ligado e pode gastar bolas. O botão Pausar todas interrompe as automações do Deck. Aguarde a confirmação das quatro janelas.
-3. Em Configurações, escolha a conta, ajuste a captura e salve. Para retomar depois da pausa geral, use Retomar Auto Catch na conta desejada. Use Ativar automações apenas se também quiser executar as rotas habilitadas.
+3. Em Farm Automático, escolha a conta, ajuste a captura e salve. Para retomar depois da pausa geral, use Retomar Auto Catch na conta desejada. Use Ativar automações apenas se também quiser executar as rotas habilitadas.
 4. Em Rotas, cadastre a hunt atual e as alternativas liberadas. Confira a recomendação antes de ligar o Auto Hunt. Atualize os rendimentos quando mudar de time ou de bônus. O rendimento em gemas é informado por você.
 5. Na beta, Prey e Mercado são experimentais e podem gastar recursos. Testar sem gastar apenas verifica uma ordem unitária já aberta. Na edição mensal o botão de execução de ordens reais e as rolagens de Prey ficam desativados.
 
@@ -18,7 +18,7 @@ Se a conexão cair, abra Contas e confira a situação de cada sessão. Após re
 
 ## XP automático na beta 13
 
-Em Configurações → Rotas, escolha XP e salve duas ou mais hunts liberadas. Pode usar zero nos rendimentos desconhecidos. Marque **Usar XP medido no Auto Hunt** e salve. Visite cada hunt por pelo menos 60 segundos e três abates. Confira **Analisar hunt** antes de ativar viagens. Somente as rotas salvas com amostras recentes participam. Empate mantém a hunt atual.
+Em Farm Automático → Rotas, escolha XP e salve duas ou mais hunts liberadas. Pode usar zero nos rendimentos desconhecidos. Marque **Usar XP medido no Auto Hunt** e salve. Visite cada hunt por pelo menos 60 segundos e três abates. Confira **Analisar hunt** antes de ativar viagens. Somente as rotas salvas com amostras recentes participam. Empate mantém a hunt atual.
 
 O painel mostra o ritmo real de cada conta mesmo com o Auto Hunt desligado. O cálculo divide o XP recebido pelo tempo observado em horas. A previsão de 30 minutos pressupõe ritmo constante. O total soma treinador e Pokémon, mas a classificação usa apenas o Pokémon. O diagnóstico do /Hunt mostra uma classificação por simulação, com abates observados à parte. Os resultados podem divergir.
 
