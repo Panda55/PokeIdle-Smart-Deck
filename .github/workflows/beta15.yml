@@ -21,7 +21,7 @@ jobs:
           cd backup
           gh release download v1.5.0-beta.14
           sha256sum -c - <<'EOF'
-          ea1973e363da32901b91f32cf462d6540dfd5110d06191ab353f3a3d2c2f29c7  PokeIdle-Smart-Deck-Setup-1.5.0-beta.14.exe
+          967eff7e574b47f17f3865b3a77491fb69081151a027001bd460c32b2990a06c  PokeIdle-Smart-Deck-Setup-1.5.0-beta.14.exe
           b230c85e2c1db97be4d3cdba9791cb2d379a1667c15806bf72b56be1ee21b681  beta.yml
           c7ec93a6003e794bfed216dc49be45b2570faf867fe1b7048f89889a2add1fc1  PokeIdle-Smart-Deck-Setup-1.5.0-beta.14.exe.blockmap
           2c734f7ef6e1fa439138a4b06d3f4e048a27085dd35f343c1a324543937304a0  SHA256.txt
@@ -38,7 +38,7 @@ jobs:
           gh run download 49355535045 -n SmartDeck-Windows-x64 -D package
           cd package
           exe=PokeIdle-Smart-Deck-Setup-1.5.0-beta.15.exe
-          echo "967eff7e574b47f17f3865b3a77491fb69081151a027001bd460c32b2990a06c  $exe" | sha256sum -c -
+          echo "ea1973e363da32901b91f32cf462d6540dfd5110d06191ab353f3a3d2c2f29c7  $exe" | sha256sum -c -
           grep -Fx 'version: 1.5.0-beta.15' beta.yml
           grep -Fx "sha512: $(openssl dgst -sha512 -binary "$exe" | base64 -w0)" beta.yml
           gh release create v1.5.0-beta.15 "$exe" "$exe.blockmap" beta.yml SHA256.txt --target 42f6ac04d98fb47594b6df1293d0cd3a9032da9e --prerelease --latest=false --title 'Smart Deck 1.5.0-beta.15' --notes 'Auto Hunt experimental sem cadastro em Farm Automático → Rotas. Testa até três alternativas na região atual e compara XP por hora. Não prevê risco de derrota. Para voltar à beta 14, selecione Manual, feche pela bandeja e instale a versão anterior.'
