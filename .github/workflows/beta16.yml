@@ -1,0 +1,45 @@
+name: Smart Deck beta 16
+on:
+  push:
+    branches: [develop/v1.5]
+    paths: [.github/workflows/beta16.yml]
+permissions: {}
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish v1.5.0-beta.16 after verified beta 15 backup'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Panda55/PokeIdle-Smart-Deck
+    steps:
+      - name: Verify prior installer and update files
+        run: |
+          mkdir backup
+          cd backup
+          gh release download v1.5.0-beta.15
+          sha256sum -c - <<'EOF'
+          ea1973e363da32901b91f32cf462d6540dfd5110d06191ab353f3a3d2c2f29c7  PokeIdle-Smart-Deck-Setup-1.5.0-beta.15.exe
+          3783239eb5104ebc1970d4793ff089159d5d7a3ceb3cf6d9186ab1f2a1e66d0b  beta.yml
+          0d681970ba01f3d20d4139f9246a07d0fb3685fee5affffa40f625b822d25aab  PokeIdle-Smart-Deck-Setup-1.5.0-beta.15.exe.blockmap
+          f3c6cb9f73260066c32a9fb82ff3b084ff867136d5dc24568f8f6a470c2c74df  SHA256.txt
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartDeck-Rollback-Beta15
+          path: backup/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Promote tested artifact only
+        run: |
+          test "$(gh run view 49438795919 --json headSha,conclusion --jq '.headSha+"-"+.conclusion')" = 'c075365d9c27cbc8817e6079b7c16fecf1acc793-success'
+          gh run download 49438795919 -n SmartDeck-Windows-x64 -D package
+          cd package
+          exe=PokeIdle-Smart-Deck-Setup-1.5.0-beta.16.exe
+          echo "482fa721233ae0380c808bb31b05bb4d2cc64ee43a66672be30b1cb8543f8102  $exe" | sha256sum -c -
+          grep -Fx 'version: 1.5.0-beta.16' beta.yml
+          grep -Fx "sha512: $(openssl dgst -sha512 -binary "$exe" | base64 -w0)" beta.yml
+          gh release create v1.5.0-beta.16 "$exe" "$exe.blockmap" beta.yml SHA256.txt --target c075365d9c27cbc8817e6079b7c16fecf1acc793 --prerelease --latest=false --title 'Smart Deck 1.5.0-beta.16' --notes 'Auto Hunt experimental com previsões do painel /hunt quando disponível, estimativas locais por tipos de golpe e comparação do XP medido. Para voltar à beta 15, selecione Manual, feche pela bandeja e instale a versão anterior.'
+          gh release view v1.5.0-beta.16 --json isPrerelease,assets --jq '.isPrerelease and (.assets|length==4)' | grep -x true
