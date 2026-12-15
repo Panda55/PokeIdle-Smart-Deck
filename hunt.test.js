@@ -48,3 +48,17 @@ test('No-entry hunt trials skip duplicates, current, high and distant levels',()
   assert.equal(picks[0].estimate,82941)
   assert.deepEqual(huntTrials([rows[0]],rows[0],16,{perKill:200,kills:360}),[])
 })
+test('Hunt ranks panel Pokémon XP, skips unsafe areas and ignores foreign regions',()=>{
+  const rows=['base','fast','slow','risk'].map(name=>({region:'north',slug:name,name,level:80}))
+  const panel=rows.map((r,i)=>({...r,xp:[100,300,200,500][i],kills:200,seconds:3,safe:i!==3}))
+  panel.push({...panel[2],region:'south',xp:900})
+  const picks=huntTrials(rows,rows[0],100,{kills:180,perKill:12},[],panel)
+  assert.deepEqual(picks.map(p=>p.estimate),[300,200])
+  assert.equal(picks[0].source,'/hunt')
+})
+test('Without panel the move type changes the shortlist order at equal level',()=>{
+  const rows=['NORMAL','FIRE','GRASS'].map(name=>({name,slug:name,level:50,types:[name]}))
+  const first=type=>huntTrials(rows,rows[0],100,{kills:180,perKill:12},[type])[0].slug
+  assert.equal(first('WATER'),'FIRE')
+  assert.equal(first('FIRE'),'GRASS')
+})

@@ -121,21 +121,61 @@ function observedRoutes(rows,history,now){
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{battleRewards,rewardDelta,xpWindow,observedRoutes})
 
-// Rank nearby unlocked maps for a short field trial. The live rates decide the winner.
-function huntTrials(rows,base,player,live){
+// Approximate elemental matchups for the standalone estimator, not combat damage.
+const typeEdges={
+ NORMAL:['','ROCK STEEL','GHOST'],
+ FIRE:['GRASS ICE BUG STEEL','FIRE WATER ROCK DRAGON'],
+ WATER:['FIRE GROUND ROCK','WATER GRASS DRAGON'],
+ GRASS:['WATER GROUND ROCK','FIRE GRASS POISON FLYING BUG DRAGON STEEL'],
+ ELECTRIC:['WATER FLYING','ELECTRIC GRASS DRAGON','GROUND'],
+ ICE:['GRASS GROUND FLYING DRAGON','FIRE WATER ICE STEEL'],
+ FIGHTING:['NORMAL ICE ROCK DARK STEEL','POISON FLYING PSYCHIC BUG FAIRY','GHOST'],
+ POISON:['GRASS FAIRY','POISON GROUND ROCK GHOST','STEEL'],
+ GROUND:['FIRE ELECTRIC POISON ROCK STEEL','GRASS BUG','FLYING'],
+ FLYING:['GRASS FIGHTING BUG','ELECTRIC ROCK STEEL'],
+ PSYCHIC:['FIGHTING POISON','PSYCHIC STEEL','DARK'],
+ BUG:['GRASS PSYCHIC DARK','FIRE FIGHTING POISON FLYING GHOST STEEL FAIRY'],
+ ROCK:['FIRE ICE FLYING BUG','FIGHTING GROUND STEEL'],
+ GHOST:['PSYCHIC GHOST','DARK','NORMAL'],
+ DRAGON:['DRAGON','STEEL','FAIRY'],
+ DARK:['PSYCHIC GHOST','FIGHTING DARK FAIRY'],
+ STEEL:['ICE ROCK FAIRY','FIRE WATER ELECTRIC STEEL'],
+ FAIRY:['FIGHTING DRAGON DARK','FIRE POISON STEEL']
+}
+function matchup(moves,types){
+  if(!moves.length||!types?.length)return 1
+  return Math.max(...moves.map(move=>{
+    const [strong,weak,immune='']=typeEdges[move]||['','']
+    return [...new Set(types)].reduce((m,t)=>m*(immune.split(' ').includes(t)?0:
+      strong.split(' ').includes(t)?2:weak.split(' ').includes(t) ? .5 : 1),1)
+  }))
+}
+function huntTrials(rows,base,player,live,moves=[],panel=[]){
   const reward=n=>n<=150?Math.floor(6*n*n/10)+8:Math.round(13500*(n/150)**1.25)
-  const cap=Math.min(player,base.level*2)
-  const eligible=rows.filter(r=>r.level>0&&r.level<=cap&&r.level>=base.level*.5&&
-    r.slug!==base.slug&&rows.filter(x=>x.level===r.level&&x.name===r.name).length===1)
+  const key=r=>[r.region,r.name.toLowerCase(),r.level].join('|')
+  const counts=new Map(), forecasts=new Map()
+  for(const r of rows)counts.set(key(r),(counts.get(key(r))||0)+1)
+  for(const r of panel)forecasts.set(key(r),forecasts.has(key(r))?null:r)
+  const rate=3600/live.kills,ref=matchup(moves,base.types)||1
   const picks=[]
-  for(const ratio of [1.25,.8,1.7]){
-    const target=Math.min(cap,base.level*ratio)
-    const r=eligible.filter(x=>!picks.some(y=>y.slug===x.slug)).sort((a,b)=>Math.abs(a.level-target)-Math.abs(b.level-target))[0]
-    if(!r)continue
-    const seconds=3600/live.kills*Math.max(.75,r.level/base.level)
+  for(const r of rows){
+    if(!r.level||r.level>player||r.slug===base.slug||counts.get(key(r))!==1)continue
+    const forecast=forecasts.get(key(r))
+    if(forecasts.has(key(r))){
+      if(forecast?.safe&&forecast.xp>0&&forecast.kills>0&&forecast.seconds>0)
+        picks.push({...r,estimate:forecast.xp,source:'/hunt',seconds:forecast.seconds,kph:forecast.kills})
+      continue
+    }
+    if(r.level>base.level*2||r.level<base.level*.5)continue
+    const factor=matchup(moves,r.types)
+    if(!factor)continue
+    // Keep part of the observed cycle fixed for movement and respawns.
+    const idle=moves.length?Math.min(rate*.6,2.6):0
+    const seconds=idle+(rate-idle)*Math.max(moves.length ? .25 : .75,r.level/base.level*ref/factor)
     const estimate=Math.round(live.perKill*reward(r.level)/reward(base.level)*3600/seconds)
-    picks.push({...r,estimate})
+    picks.push({...r,estimate,source:'local',seconds,kph:Math.round(3600/seconds)})
   }
-  return picks.sort((a,b)=>b.estimate-a.estimate)
+  return picks.sort((a,b)=>Number(b.source==='/hunt')-Number(a.source==='/hunt')||
+    b.estimate-a.estimate||b.kph-a.kph||a.seconds-b.seconds).slice(0,3)
 }
 if(typeof module!=='undefined')module.exports.huntTrials=huntTrials

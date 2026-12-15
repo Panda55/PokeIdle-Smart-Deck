@@ -64,7 +64,7 @@ const planPanel=document.createElement('article')
 planPanel.id='plan'
 planPanel.innerHTML=`
 <details open><summary>Rotas e rendimentos</summary>
-<p>O Deck identifica o Pokémon ativo e testa até três áreas liberadas na região atual, além da hunt inicial. Cada visita dura pelo menos um minuto. A busca ativa as automações desta conta, incluindo a captura se habilitada.</p>
+<p>O Deck usa o ranking do /hunt se o painel estiver visível para o Pokémon e nível atuais. Sem o painel, estima XP pelos tipos de golpe e pelo ritmo observado. Testa até três áreas liberadas na região atual, além da hunt inicial. Cada visita dura pelo menos um minuto. A busca ativa as automações desta conta, incluindo a captura se habilitada.</p>
 <div class="bar"><button id="discover">Iniciar busca automática de XP</button><button id="haltHunt">Pausar tudo nesta conta</button></div>
 <output id="huntNote"></output>
 <details><summary>Outros objetivos e rotas manuais</summary>

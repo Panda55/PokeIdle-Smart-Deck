@@ -1,10 +1,10 @@
-# Smart Deck 1.5.0-beta.15 · Windows x64
+# Smart Deck 1.5.0-beta.16 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
 
 ## Busca de XP sem cadastro
 
-Comece em uma hunt normal. Em Farm Automático → Rotas, clique em Iniciar busca automática de XP. A ação retoma as automações desta conta. O Deck mede o rendimento inicial e visita até três alternativas liberadas da região aberta, selecionadas por nível. A estimativa inicial usa XP por abate e ritmo observado ajustados pela diferença de nível. A decisão final compara XP/h medido. O tempo por abate inclui espera por spawns. Não há previsão de risco de derrota. A busca reinicia após 30 minutos ou mudança do nome do Pokémon. Use Pausar tudo nesta conta para interromper.
+Comece em uma hunt normal. Em Farm Automático → Rotas, clique em Iniciar busca automática de XP. A ação retoma as automações desta conta. O Deck mede o rendimento inicial e visita até três alternativas liberadas da região aberta, selecionadas por nível. Se o painel /hunt estiver visível no jogo do Deck ao iniciar a seleção e corresponder ao Pokémon ativo e nível, o Deck prioriza as previsões de XP Pokémon da região com indicação positiva de risco. Para áreas sem dados, usa uma aproximação por golpes, tipos, nível e ritmo medido. Essa estimativa não reproduz o simulador completo. A decisão final compara XP/h medido. O tempo por abate inclui espera por spawns. Não há previsão de risco de derrota. A busca reinicia após 30 minutos ou mudança do nome do Pokémon. Use Pausar tudo nesta conta para interromper.
 
 ## Instalação e primeiros minutos
 

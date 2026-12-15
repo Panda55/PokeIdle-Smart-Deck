@@ -169,6 +169,28 @@ function playerInfo(){
   const name=el?.textContent.replace(lv?.textContent||'','').trim()
   return {name,level:level(lv?.textContent)}
 }
+function huntPanel(player){
+  const panel=find('.pih-painel')
+  const identity=panel?.querySelector('.pih-titulo small')?.textContent||''
+  if(norm(identity.split('·')[0])!==norm(player.name)||level(identity)!==player.level)return []
+  const rows=[]
+  for(const tr of panel.querySelectorAll('.pih-tab tbody tr')){
+    const cells=tr.cells,name=tr.querySelector('.pih-hunt b')?.textContent.trim()
+    const label=tr.querySelector('.pih-hunt small')?.textContent||''
+    if(!name||!level(label)||cells.length<6)continue
+    const kills=cells[3].cloneNode(true)
+    kills.querySelectorAll('.pih-medido,small').forEach(el=>el.remove())
+    const seconds=Number(norm(cells[4].textContent).replace(/\s*s$/,'').replace(',','.'))
+    rows.push({region:norm(label.split('·')[0]),name,level:level(label),xp:Math.round(xp(cells[2].textContent)),
+      kills:xp(kills.textContent),seconds,safe:!!cells[5].querySelector('.pih-ok')})
+  }
+  return rows
+}
+function moveTypes(){
+  return [...new Set([...document.querySelectorAll('#golpes-lista [data-golpe] img')]
+    .map(el=>el.getAttribute('src')?.match(/\/tipos\/([a-z]+)\.svg/i)?.[1].toUpperCase())
+    .filter(t=>Object.hasOwn(typeEdges,t)))]
+}
 let trial=null
 async function smartHunt(g,go){
   const player=playerInfo(),live=sample()
@@ -178,6 +200,7 @@ async function smartHunt(g,go){
   if(!go){note(trial?.summary||'Ative a busca para testar mapas automaticamente');return}
   if(!trial){
     if(!live||!live.xp){note('Medindo a hunt inicial · '+progress.count+' abates');return}
+    const panel=huntPanel(player),moves=moveTypes()
     if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g)
     const input=await wait(()=>find('#f-mapa'),g)
     if(input.value){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -187,12 +210,12 @@ async function smartHunt(g,go){
     if(!region||region==='outland')throw Error('Abra a região normal da hunt atual')
     const rows=[...document.querySelectorAll('button.ml-linha[data-slug]')]
       .filter(e=>visible(e)&&!e.disabled&&!e.classList.contains('travada')&&e.getAttribute('aria-disabled')!=='true')
-      .map(e=>({region,slug:e.dataset.slug,name:e.querySelector('.ml-nome')?.textContent.trim(),level:level(e.querySelector('.ml-nv')?.textContent)}))
+      .map(e=>({region,types:[...e.querySelectorAll(".ml-tipos .tipo")].map(el=>el.textContent.trim().toUpperCase()).filter(Boolean),slug:e.dataset.slug,name:e.querySelector('.ml-nome')?.textContent.trim(),level:level(e.querySelector('.ml-nv')?.textContent)}))
       .filter(r=>r.name&&r.level&&r.slug)
     const matches=rows.filter(r=>same(r,current()))
     if(playerInfo().name!==player.name||matches.length!==1||!same(live,current()))throw Error('Mapa atual não identificado com segurança')
     const here=matches[0]
-    trial={here,queue:huntTrials(rows,here,player.level,live),scores:new Map(),started:Date.now()}
+    trial={here,queue:huntTrials(rows,here,player.level,live,moves,panel),scores:new Map(),started:Date.now()}
   }
   const t=trial
   if(!live&&progress.seconds<60){note('Medindo '+t.here.name);return}
@@ -202,7 +225,7 @@ async function smartHunt(g,go){
   const test=t.queue.shift()
   const target=test||best
   t.summary=best.name+' · '+fmt(best.xp)+' · '+best.kills+' abates/h · '+(3600/best.kills).toFixed(1)+' s/abate'+
-    (test?' | Testando '+test.name+' ≈ '+fmt(test.estimate):' | Melhor de '+t.scores.size)
+    (test?' | '+test.source+' · '+test.name+' ≈ '+fmt(test.estimate)+' · '+test.kph+' abates/h · '+test.seconds.toFixed(1)+' s':' | Melhor de '+t.scores.size)
   note(t.summary)
   if(same(target,current())||(!test&&live&&target.xp<=live.xp*(1+num('gain',0,100,0)/100)))return
   await travel({...target,owner:player.name},g)
@@ -351,5 +374,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 15 carregado')
+log('Smart Deck 1.5 beta 16 carregado')
 })();
