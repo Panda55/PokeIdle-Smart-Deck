@@ -1,0 +1,45 @@
+name: Smart Deck beta 17
+on:
+  push:
+    branches: [develop/v1.5]
+    paths: [.github/workflows/beta17.yml]
+permissions: {}
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish v1.5.0-beta.17 after verified beta 16 backup'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Panda55/PokeIdle-Smart-Deck
+    steps:
+      - name: Verify prior installer and update files
+        run: |
+          mkdir backup
+          cd backup
+          gh release download v1.5.0-beta.16
+          sha256sum -c - <<'EOF'
+          482fa721233ae0380c808bb31b05bb4d2cc64ee43a66672be30b1cb8543f8102  PokeIdle-Smart-Deck-Setup-1.5.0-beta.16.exe
+          fa405c8863a2a89d245d9331c5b9788566eb7a3613cd37e54208b2dd66f267e1  PokeIdle-Smart-Deck-Setup-1.5.0-beta.16.exe.blockmap
+          23246530c8af6584120f74abefab6476fe4be3bf6da8bcd98c35847919537518  beta.yml
+          75c98285724b020845ccb2e8bd98387cd601673ead7487c5772e87090972e56a  SHA256.txt
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartDeck-Rollback-Beta16
+          path: backup/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Promote tested artifact only
+        run: |
+          test "$(gh run view 49449502872 --json headSha,conclusion --jq '.headSha+"-"+.conclusion')" = 'aa30b46c8a86793cd1ca5e415a469a516bce7107-success'
+          gh run download 49449502872 -n SmartDeck-Windows-x64 -D package
+          cd package
+          exe=PokeIdle-Smart-Deck-Setup-1.5.0-beta.17.exe
+          echo "8859aae56f07fee47a875667281de157008a2af7e47d3352bb2d7d4fa9a3428d  $exe" | sha256sum -c -
+          grep -Fx 'version: 1.5.0-beta.17' beta.yml
+          grep -Fx "sha512: $(openssl dgst -sha512 -binary "$exe" | base64 -w0)" beta.yml
+          gh release create v1.5.0-beta.17 "$exe" "$exe.blockmap" beta.yml SHA256.txt --target aa30b46c8a86793cd1ca5e415a469a516bce7107 --prerelease --latest=false --title 'Smart Deck 1.5.0-beta.17' --notes 'Correção do Auto Hunt. O Deck abre a lista de mapas, procura a região da hunt e verifica a confirmação de viagem em telas compactas. Para voltar à beta 16, selecione Manual, feche pela bandeja e instale a versão anterior.'
+          gh release view v1.5.0-beta.17 --json isPrerelease,assets --jq '.isPrerelease and (.assets|length==4)' | grep -x true
