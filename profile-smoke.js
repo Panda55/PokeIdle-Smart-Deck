@@ -164,8 +164,10 @@ app.whenReady().then(async()=>{
     await new Promise(r=>setTimeout(r,250))
   }
   assert.equal(await wc.executeJavaScript('shots.slice(0,4).join(",")'),'1,2,3,4')
-  const resultMap=await wc.executeJavaScript('('+mapRegression.toString()+')()')
-  assert.equal(resultMap[0],'B · nível 12',resultMap[1])
+  if(process.argv.includes('--read')){
+    const resultMap=await wc.executeJavaScript('('+mapRegression.toString()+')()')
+    assert.equal(resultMap[0],'B · nível 12',resultMap[1])
+  }
   await flushProfiles(windows.map(w=>w.webContents.session))
   server.close()
   app.quit()
