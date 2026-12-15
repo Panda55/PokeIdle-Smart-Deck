@@ -164,6 +164,8 @@ app.whenReady().then(async()=>{
     await new Promise(r=>setTimeout(r,250))
   }
   assert.equal(await wc.executeJavaScript('shots.slice(0,4).join(",")'),'1,2,3,4')
+  const resultMap=await wc.executeJavaScript('('+mapRegression.toString()+')()')
+  assert.equal(resultMap[0],'B · nível 12',resultMap[1])
   await flushProfiles(windows.map(w=>w.webContents.session))
   server.close()
   app.quit()
@@ -204,4 +206,50 @@ async function loadHunt(value){
     }
     return results
   }finally{Date.now=original;hud.remove();log.remove()}
+}
+
+async function mapRegression(){
+  document.body.insertAdjacentHTML('beforeend',`
+    <div class="ativo-info"><div class="ativo-nome">Starter <span class="pl-lv">Nv 80</span></div></div>
+    <div id="hud-hunt">A · nível 10</div><div id="hud-log"></div>
+    <button data-modal="mapa">Mapa</button>
+    <div id="mockMap" hidden>
+      <div id="mapa-modo"><button data-modo="lista" aria-checked="false">Lista</button></div>
+      <input id="f-mapa">
+      <button class="mapa-reg-bt" data-regiao="kanto" aria-selected="true">Kanto</button>
+      <button class="mapa-reg-bt" data-regiao="sinnoh" aria-selected="false">Sinnoh</button>
+      <div id="rows" hidden>
+        <button class="ml-linha on" data-slug="a"><b class="ml-nome">A</b><span class="ml-nv">Nv 10</span></button>
+        <button class="ml-linha" data-slug="b"><b class="ml-nome">B</b><span class="ml-nv">Nv 12</span></button>
+      </div>
+      <div id="hunt-analyser" hidden><div class="ha-area">B</div><div class="ha-nivel">Nv 12</div><button class="ha-cacar">Caçar</button></div>
+    </div>`)
+  const q=s=>document.querySelector(s)
+  q('[data-modal="mapa"]').onclick=()=>q('#mockMap').hidden=false
+  q('[data-modo]').onclick=e=>e.target.setAttribute('aria-checked','true')
+  q('[data-regiao="sinnoh"]').onclick=e=>{
+    q('[data-regiao="kanto"]').setAttribute('aria-selected','false')
+    e.target.setAttribute('aria-selected','true')
+    q('#rows').hidden=q('[data-modo]').getAttribute('aria-checked')!=='true'
+  }
+  q('[data-slug="b"]').onclick=()=>q('#hunt-analyser').hidden=false
+  q('.ha-cacar').onclick=()=>q('#hud-hunt').textContent='B · nível 12'
+  const host=q('#psb08'),r=host.shadowRoot
+  let now=Date.now()
+  const original=Date.now
+  try{
+    Date.now=()=>now
+    host.strategy('plan',{mode:'smart',table:''})
+    host.strategy('read')
+    for(let i=0;i<7;i++){
+      now+=10000
+      q('#hud-log').insertAdjacentHTML('afterbegin','<div>A derrotado! +100 xp treinador, +100 xp pokemon</div>')
+      await Promise.resolve()
+      host.strategy('read')
+    }
+    r.getElementById('auto').checked=true
+    r.getElementById('start').click()
+    for(let i=0;i<80&&!q('#hud-hunt').textContent.startsWith('B');i++)await new Promise(resolve=>setTimeout(resolve,100))
+    return [q('#hud-hunt').textContent,r.getElementById('best').textContent]
+  }finally{Date.now=original;r.getElementById('stop').click()}
 }

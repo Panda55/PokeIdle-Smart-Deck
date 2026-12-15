@@ -191,6 +191,48 @@ function moveTypes(){
     .map(el=>el.getAttribute('src')?.match(/\/tipos\/([a-z]+)\.svg/i)?.[1].toUpperCase())
     .filter(t=>Object.hasOwn(typeEdges,t)))]
 }
+async function listMode(g){
+  const toggle=find('#mapa-modo [data-modo="lista"]')
+  if(toggle&&toggle.getAttribute('aria-checked')!=='true'){
+    click(toggle,g)
+    await wait(()=>find('#mapa-modo [data-modo="lista"][aria-checked="true"]'),g,3000)
+  }
+}
+async function locateRegion(g,live,note){
+  const selected=()=>find('.mapa-reg-bt[aria-selected="true"]')?.dataset.regiao
+  const tabs=()=>[...document.querySelectorAll('.mapa-reg-bt[data-regiao]')]
+    .filter(e=>visible(e)&&!e.disabled&&!e.classList.contains('mapa-area-travada')&&e.getAttribute('aria-disabled')!=='true')
+  const regions=new Set([selected(),...tabs().map(e=>e.dataset.regiao)])
+  for(const region of regions){
+    if(!region||region==='outland')continue
+    check(g)
+    if(!same(live,current()))throw Error('A hunt mudou durante a leitura')
+    note('Localizando '+live.name+' · '+region)
+    if(selected()!==region){
+      const tab=tabs().find(e=>e.dataset.regiao===region)
+      if(!tab)continue
+      click(tab,g)
+      await wait(()=>selected()===region,g,3000)
+    }
+    await listMode(g)
+    const input=await wait(()=>find('#f-mapa'),g)
+    if(input.value){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}
+    await sleep(500)
+    check(g)
+    if(selected()===region&&area(live))return region
+  }
+  throw Error('Hunt fora da lista. Limpe os filtros do mapa e reinicie a busca.')
+}
+function confirmCompact(t,g){
+  const dialog=find('#hunt-analyser')
+  const confirm=dialog&&find('button.ha-cacar',dialog)
+  if(!confirm)return
+  if(norm(dialog.querySelector('.ha-area')?.textContent)!==norm(t.name)||
+     level(dialog.querySelector('.ha-nivel')?.textContent)!==t.level||
+     confirm.classList.contains('travada')||!active||!$('auto').checked||
+     (t.owner&&playerInfo().name!==t.owner))throw Error('Confira a área na ficha antes de viajar')
+  click(confirm,g)
+}
 let trial=null
 async function smartHunt(g,go){
   const player=playerInfo(),live=sample()
@@ -199,15 +241,15 @@ async function smartHunt(g,go){
   if(trial&&(!same(trial.here,current())||Date.now()-trial.started>1800000))trial=null
   if(!go){note(trial?.summary||'Ative a busca para testar mapas automaticamente');return}
   if(!trial){
-    if(!live||!live.xp){note('Medindo a hunt inicial · '+progress.count+' abates');return}
+    if(!live||!live.xp){
+      note(!meter.node?'Aguardando histórico de combate':progress.seconds>=60&&progress.count<3?
+        'Poucos abates registrados. Confira o log de combate.':'Medindo · '+progress.seconds+' s (mín. 60) · '+progress.count+' abates (mín. 3)')
+      return
+    }
     const panel=huntPanel(player),moves=moveTypes()
     if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g)
-    const input=await wait(()=>find('#f-mapa'),g)
-    if(input.value){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}
-    await sleep(700)
-    check(g)
-    const region=find('.mapa-reg-bt[aria-selected="true"]')?.dataset.regiao
-    if(!region||region==='outland')throw Error('Abra a região normal da hunt atual')
+    await wait(()=>find('#f-mapa'),g)
+    const region=await locateRegion(g,live,note)
     const rows=[...document.querySelectorAll('button.ml-linha[data-slug]')]
       .filter(e=>visible(e)&&!e.disabled&&!e.classList.contains('travada')&&e.getAttribute('aria-disabled')!=='true')
       .map(e=>({region,types:[...e.querySelectorAll(".ml-tipos .tipo")].map(el=>el.textContent.trim().toUpperCase()).filter(Boolean),slug:e.dataset.slug,name:e.querySelector('.ml-nome')?.textContent.trim(),level:level(e.querySelector('.ml-nv')?.textContent)}))
@@ -215,7 +257,9 @@ async function smartHunt(g,go){
     const matches=rows.filter(r=>same(r,current()))
     if(playerInfo().name!==player.name||matches.length!==1||!same(live,current()))throw Error('Mapa atual não identificado com segurança')
     const here=matches[0]
-    trial={here,queue:huntTrials(rows,here,player.level,live,moves,panel),scores:new Map(),started:Date.now()}
+    const queue=huntTrials(rows,here,player.level,live,moves,panel)
+    if(!queue.length)throw Error('Sem alternativas liberadas nesta faixa de nível. Confira os filtros do mapa.')
+    trial={here,queue,scores:new Map(),started:Date.now()}
   }
   const t=trial
   if(!live&&progress.seconds<60){note('Medindo '+t.here.name);return}
@@ -252,8 +296,8 @@ async function analyze(g){
   return result
 }
 function area(t){const a=[...document.querySelectorAll('button.ml-linha[data-slug]')].filter(e=>visible(e)&&norm(e.querySelector('.ml-nome')?.textContent)===norm(t.name)&&level(e.querySelector('.ml-nv')?.textContent)===t.level);return a.length===1?a[0]:null}
-async function openArea(t,g){if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g);const reg=await wait(()=>[...document.querySelectorAll('.mapa-reg-bt[data-regiao]')].find(e=>visible(e)&&norm(e.dataset.regiao)===t.region),g);if(reg.getAttribute('aria-selected')!=='true')click(reg,g);await sleep(1000);check(g);const s=await wait(()=>find('#f-mapa'),g);s.value=t.name;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return await wait(()=>area(t),g)}
-async function travel(t,g){const end=Date.now()+120000;const limit=Math.floor(num('max',1,24,24));let clicks=0;await openArea(t,g);while(Date.now()<end&&clicks<limit){check(g);if(!active||!$('auto').checked)throw Error('Viagem cancelada');if(same(t,current()))break;let a=area(t);if(!a)a=await openArea(t,g);check(g);if(same(t,current()))break;if(t.owner&&(playerInfo().name!==t.owner||a.dataset.slug!==t.slug||a.classList.contains('travada')||a.getAttribute('aria-disabled')==='true'))throw Error('Pokémon ou mapa mudou. Viagem cancelada.');if(!a.disabled&&a.getAttribute('aria-disabled')!=='true'){click(a,g);clicks++;log('Viagem: clique '+clicks+'/'+limit)}else log('Aguardando cooldown do botão');const until=Math.min(end,Date.now()+num('retry',3,60,5)*1000);while(Date.now()<until){check(g);if(same(t,current()))break;$('travel').textContent='Viagem: '+clicks+'/'+limit+' | próximo clique em '+Math.ceil((until-Date.now())/1000)+'s';await sleep(250)}if(same(t,current()))break}if(!same(t,current()))throw Error('Viagem não confirmada; limite atingido');changes++;$('travel').textContent='Viagens confirmadas: '+changes;log('Hunt confirmada: '+t.name)}
+async function openArea(t,g){if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g);const reg=await wait(()=>[...document.querySelectorAll('.mapa-reg-bt[data-regiao]')].find(e=>visible(e)&&norm(e.dataset.regiao)===t.region),g);if(reg.getAttribute('aria-selected')!=='true')click(reg,g);await sleep(700);check(g);await listMode(g);const s=await wait(()=>find('#f-mapa'),g);s.value=t.name;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return await wait(()=>area(t),g)}
+async function travel(t,g){const end=Date.now()+120000;const limit=Math.floor(num('max',1,24,24));let clicks=0;await openArea(t,g);while(Date.now()<end&&clicks<limit){check(g);if(!active||!$('auto').checked)throw Error('Viagem cancelada');if(same(t,current()))break;let a=area(t);if(!a)a=await openArea(t,g);check(g);if(same(t,current()))break;if(t.owner&&(playerInfo().name!==t.owner||a.dataset.slug!==t.slug||a.classList.contains('travada')||a.getAttribute('aria-disabled')==='true'))throw Error('Pokémon ou mapa mudou. Viagem cancelada.');if(!a.disabled&&a.getAttribute('aria-disabled')!=='true'){click(a,g);if(!same(t,current()))confirmCompact(t,g);clicks++;log('Viagem: clique '+clicks+'/'+limit)}else log('Aguardando cooldown do botão');const until=Math.min(end,Date.now()+num('retry',3,60,5)*1000);while(Date.now()<until){check(g);if(same(t,current()))break;$('travel').textContent='Viagem: '+clicks+'/'+limit+' | próximo clique em '+Math.ceil((until-Date.now())/1000)+'s';await sleep(250)}if(same(t,current()))break}if(!same(t,current()))throw Error('Viagem não confirmada; limite atingido');changes++;$('travel').textContent='Viagens confirmadas: '+changes;log('Hunt confirmada: '+t.name)}
 async function run(go){if(busy||armed)return;busy=true;const g=gen;try{if(plan.mode==="smart"){await smartHunt(g,go);return}const result=await analyze(g);check(g);if(!result)return;const {best,gain}=result;if(go&&active&&$('auto').checked&&!same(best,current())&&gain!==null&&gain>0&&gain>=num('gain',0,100,0))await travel(best,g);else log(same(best,current())?'Já está na melhor hunt.':'Análise concluída; sem viagem.')}catch(e){log(e.message);if(g===gen){if(plan.mode==='smart')$('best').textContent='Busca interrompida · '+e.message;$('auto').checked=false;$('auto').dispatchEvent(new Event('change'));log('Auto Hunt desativado para verificação.')}}finally{busy=false;next=Date.now()+(plan.mode==='smart'?5000:num('interval',60,3600,60)*1000)}}
 function captureTick(){const chips=[...document.querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));$('stock').textContent=stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível';const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
 const live=new Set(all.map(t=>t.dataset.slot))
@@ -374,5 +418,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 16 carregado')
+log('Smart Deck 1.5 beta 17 carregado')
 })();
