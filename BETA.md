@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.20 · Windows x64
+# Smart Deck 1.5.0-beta.21 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Estatísticas na beta 21
+
+Consulte as quatro contas em Estatísticas. O painel soma o XP e os abates observados desde o carregamento de cada tela. Mudar de mapa mantém o acumulado. Recarregar a tela reinicia os totais da conta. A taxa horária só inclui contas com amostra suficiente. Contas sem telemetria ficam fora da soma.
 
 ## Desempenho na beta 20
 

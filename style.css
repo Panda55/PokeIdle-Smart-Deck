@@ -83,3 +83,11 @@ header{justify-content:flex-start}
 #huntState{min-width:0;white-space:normal;font-size:12px;line-height:16px;max-height:48px;overflow:auto}
 @media(max-width:1040px){header #where{display:none}header{gap:8px}#huntAccount{padding:7px}}
 @media(max-width:860px){header strong{font-size:0}}
+#farmOverview{padding-bottom:20px;border-bottom:1px solid #866bc755;margin-bottom:20px}
+#farmMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+#farmMetrics div{border:1px solid #9372f044;background:#9366ff14;border-radius:12px;padding:14px}
+#farmMetrics b{display:block;font-size:20px;margin-top:6px;overflow-wrap:anywhere}
+#farmOverview small{color:inherit;opacity:.82}
+#farmRows>div{display:grid;gap:6px;margin-top:16px}
+#farmRows progress{width:100%;height:9px;accent-color:#a37aff}
+#farmRows span,#farmCoverage{font-size:13px}

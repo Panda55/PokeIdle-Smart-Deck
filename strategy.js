@@ -207,3 +207,15 @@ function preyReceipt({lead,category,price,balance,after},cost){
     coins(price)===cost&&Number.isSafeInteger(available)&&available>=cost&&available-cost===coins(after)
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{shinyForecast,preyBudget,preyReceipt})
+
+function farmTotals(accounts){
+  const totals={online:0,measured:0,xp:0,kills:0,sessionXP:0,sessionTrainer:0,sessionKills:0}
+  for(const x of accounts){
+    if(!x)continue
+    totals.online++
+    if(x.kills>0){totals.measured++;totals.xp+=x.xp;totals.kills+=x.kills}
+    for(const key of ['sessionXP','sessionTrainer','sessionKills'])totals[key]+=x[key]||0
+  }
+  return totals
+}
+if(typeof module!=='undefined')module.exports.farmTotals=farmTotals

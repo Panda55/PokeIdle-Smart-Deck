@@ -95,8 +95,46 @@ let visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};function syncVi
 $('updateChannel').onchange=async()=>{try{prefs.channel=$('updateChannel').value;prefs=await deck.preferences(prefs);applyPrefs()}catch(e){alert(e.message)}};
 
 const farmPanel=document.createElement('article');const farmTitle=document.createElement('h2');farmTitle.textContent='Telemetria de farm';const farmText=document.createElement('pre');farmPanel.append(farmTitle,farmText);$('settings').append(farmPanel);
+const overview=document.createElement('section')
+overview.id='farmOverview'
+overview.innerHTML=`<h2>Rendimento das quatro contas</h2>
+<div id="farmMetrics"></div><div id="farmRows"></div>
+<p id="farmCoverage"></p><small>Os totais somam as sessões disponíveis. Cada conta começa do zero quando a tela do jogo é recarregada. O ritmo usa até 5 minutos de combate.</small>`
+farmPanel.prepend(overview)
+farmTitle.textContent='Detalhes da conta selecionada'
+function showFarmOverview(rows){
+  const t=farmTotals(rows),fmt=n=>n.toLocaleString('pt-BR')
+  const tiles=[['XP Pokémon',t.sessionXP],['XP treinador',t.sessionTrainer],['Abates',t.sessionKills],['XP Pokémon/h',t.measured?t.xp:null]]
+  $('farmMetrics').replaceChildren(...tiles.map(([label,value])=>{
+    const cell=document.createElement('div'),title=document.createElement('small'),number=document.createElement('b')
+    title.textContent=label
+    number.textContent=value===null||!t.online?'—':fmt(value)
+    cell.append(title,number)
+    return cell
+  }))
+  const peak=Math.max(1,...rows.map(x=>x?.xp||0))
+  $('farmRows').replaceChildren(...rows.map((x,i)=>{
+    const row=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('span'),bar=document.createElement('progress')
+    title.textContent=prefs.names[i]+' · '+(x?x.hunt||'Sem hunt':'Sem dados')
+    bar.max=peak
+    bar.value=x?.xp||0
+    bar.setAttribute('aria-label','XP por hora de '+prefs.names[i]+' em relação ao maior ritmo')
+    detail.textContent=x?(x.kills?fmt(x.xp)+' XP/h · '+fmt(x.kills)+' abates/h':'Medindo ritmo')+
+      ' · '+fmt(x.sessionXP)+' XP Pokémon · '+fmt(x.sessionKills)+' abates na sessão':'—'
+    row.append(title,bar,detail)
+    return row
+  }))
+  $('farmCoverage').textContent=t.online+'/4 contas com dados · '+t.measured+' com ritmo calculado · '+(t.measured?fmt(t.kills):'—')+' abates/h · '+new Date().toLocaleTimeString('pt-BR')
+}
 let farmReading=false;
-async function refreshFarm(){if(page!=='settings'||farmReading)return;farmReading=true;const i=idx();try{const x=await deck.farmSnapshot(i);if(i!==idx()||page!=='settings')return;$('huntNote').textContent=x?.recommendation||'';farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
+async function refreshFarm(){if(page!=='settings'||farmReading||document.hidden)return
+  farmReading=true
+  const i=idx()
+  try{
+    const rows=destination==='stats'?await Promise.all([0,1,2,3].map(n=>deck.farmSnapshot(n).catch(()=>null))):null
+    if(rows&&destination==='stats')showFarmOverview(rows)
+    const x=rows?rows[i]:await deck.farmSnapshot(i)
+    if(i!==idx()||page!=='settings')return;$('huntNote').textContent=x?.recommendation||'';farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
 setInterval(refreshFarm,3000);$('account').addEventListener('change',()=>{farmText.textContent='Aguardando dados da conta';refreshFarm()});
 
 const planPanel=document.createElement('article')

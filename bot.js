@@ -77,6 +77,7 @@ const fmt=n=>n.toLocaleString('pt-BR')+' XP/h';
 // Count newly inserted battle lines only. Never retain chat or log content.
 let meter,observer,progress={}
 const history=new Map()
+const sessionTotals={sessionXP:0,sessionTrainer:0,sessionKills:0}
 function measure(){
   const node=document.getElementById('hud-log'),hunt=current(),owner=playerInfo().name
   if(meter&&meter.owner!==owner){history.clear();trial=null}
@@ -111,6 +112,11 @@ function measure(){
       (r.removedNodes.length&&!r.previousSibling&&!r.nextSibling))
     const fresh=replaced?rewardDelta(previous,next):redraw?read(inserted):next
     previous=redraw?next:previous.concat(next)
+    for(const [trainer,pokemon] of fresh){
+      sessionTotals.sessionXP+=pokemon
+      sessionTotals.sessionTrainer+=trainer
+      sessionTotals.sessionKills++
+    }
     if(fresh.length)update(Date.now(),fresh)
   })
   observer.observe(node,{childList:true,subtree:true,characterData:true})
@@ -569,7 +575,7 @@ function tick(){
     else tryCatch()
     sample()
     const captureOn=catching()&&!busy&&!armed
-    host.dataset.farmSnapshot=JSON.stringify({hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
+    host.dataset.farmSnapshot=JSON.stringify({...sessionTotals,hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
     $('current').textContent='Atual: '+current()
     $('status').textContent=statusText()
     if(hunting()&&!busy&&!armed&&Date.now()>=next)run(true)
@@ -577,5 +583,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 20 carregado')
+log('Smart Deck 1.5 beta 21 carregado')
 })();
