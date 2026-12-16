@@ -156,6 +156,9 @@ function huntTrials(rows,base,player,live,moves=[],panel=[]){
   const counts=new Map(), forecasts=new Map()
   for(const r of rows)counts.set(key(r),(counts.get(key(r))||0)+1)
   for(const r of panel)forecasts.set(key(r),forecasts.has(key(r))?null:r)
+  // The simulator's fight duration excludes time between targets.
+  // Calibrate that gap against this account instead of treating it as damage time.
+  const anchor=forecasts.get(key(base))
   const rate=3600/live.kills,ref=matchup(moves,base.types)||1
   const picks=[]
   for(const r of rows){
@@ -163,17 +166,19 @@ function huntTrials(rows,base,player,live,moves=[],panel=[]){
     const forecast=forecasts.get(key(r))
     if(forecasts.has(key(r))){
       if(forecast?.safe&&forecast.xp>0&&forecast.kills>0&&forecast.seconds>0)
-        picks.push({...r,estimate:forecast.xp,source:'/hunt',seconds:forecast.seconds,kph:forecast.kills})
+        picks.push({...r,estimate:forecast.xp,source:'/hunt',seconds:forecast.seconds,kph:forecast.kills,observed:forecast.observed||0,perKill:Math.round(forecast.xp/forecast.kills)})
       continue
     }
     if(r.level>base.level*2||r.level<base.level*.5)continue
     const factor=matchup(moves,r.types)
     if(!factor)continue
     // Keep part of the observed cycle fixed for movement and respawns.
-    const idle=moves.length?Math.min(rate*.6,2.6):0
+    const idle=anchor?.seconds>0&&anchor.seconds<rate
+      ?rate-anchor.seconds
+      :moves.length?Math.min(rate*.6,2.6):0
     const seconds=idle+(rate-idle)*Math.max(moves.length ? .25 : .75,r.level/base.level*ref/factor)
     const estimate=Math.round(live.perKill*reward(r.level)/reward(base.level)*3600/seconds)
-    picks.push({...r,estimate,source:'local',seconds,kph:Math.round(3600/seconds)})
+    picks.push({...r,estimate,source:anchor?.seconds>0&&anchor.seconds<rate?'local + /hunt':'local',seconds,kph:Math.round(3600/seconds),perKill:Math.round(live.perKill*reward(r.level)/reward(base.level))})
   }
   return picks.sort((a,b)=>Number(b.source==='/hunt')-Number(a.source==='/hunt')||
     b.estimate-a.estimate||b.kph-a.kph||a.seconds-b.seconds).slice(0,3)

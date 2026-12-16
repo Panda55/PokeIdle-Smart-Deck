@@ -76,3 +76,10 @@ header{justify-content:flex-start}
 #content article,#content section{min-width:0;overflow-wrap:anywhere}
 @media(max-width:1060px){#content #accounts,#content .columns{grid-template-columns:minmax(0,1fr)}}
 #visualBar #viewTools{flex-wrap:nowrap;gap:8px} #dividers #viewTools{margin:18px 0} #dividers #viewTools label{display:flex;align-items:center;gap:6px}
+#quickHunt{display:flex;align-items:center;gap:8px;min-width:252px;flex:1}
+#huntSwitch{background:#6931be;border-color:#ab84ff;color:white;font-weight:650;min-width:134px}
+#huntSwitch[data-running=true]{background:#8c2946;border-color:#e784a6}
+#huntSwitch:disabled{opacity:.65}
+#huntState{min-width:0;white-space:normal;font-size:12px;line-height:16px;max-height:48px;overflow:auto}
+@media(max-width:1040px){header #where{display:none}header{gap:8px}#huntAccount{padding:7px}}
+@media(max-width:860px){header strong{font-size:0}}

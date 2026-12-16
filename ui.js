@@ -13,11 +13,50 @@ $('collapse').onclick=async()=>{
   localStorage.setItem('deck.compact',compact?'1':'0')
   await deck.layout(page,Number($('focus').value),compact)
 }
+let huntRequest=0,changingHunt=false
+function paintHunt(on,text){
+  const b=$('huntSwitch')
+  b.dataset.running=String(on)
+  b.textContent=on?'■ Parar Hunt':'▶ Iniciar Hunt'
+  b.disabled=changingHunt
+  $('huntState').textContent=text
+  $('huntState').title=text
+}
+async function refreshQuickHunt(reset=false){
+  if(changingHunt||page!=='game')return
+  const i=Number($('huntAccount').value),request=++huntRequest
+  if(reset){$('huntSwitch').disabled=true;$('huntState').textContent='Consultando conta…'}
+  const x=await deck.farmSnapshot(i).catch(()=>null)
+  if(request!==huntRequest||changingHunt||i!==Number($('huntAccount').value))return
+  if(!x){$('huntSwitch').disabled=true;$('huntState').textContent='Aguardando jogo';return}
+  paintHunt(x.hunting,x.hunting||x.recommendation?.startsWith('Busca interrompida')?x.recommendation:'XP · '+(x.hunt||'Entre em uma hunt'))
+}
+$('huntAccount').onchange=()=>refreshQuickHunt(true)
+$('huntSwitch').onclick=async()=>{
+  if(changingHunt)return
+  const i=Number($('huntAccount').value),on=$('huntSwitch').dataset.running==='true'
+  changingHunt=true
+  huntRequest++
+  $('huntSwitch').disabled=$('huntAccount').disabled=true
+  try{
+    await deck.strategy(i,on?'huntStop':'huntStart')
+    paintHunt(!on,on?'Hunt parada':'Medindo XP…')
+  }catch(e){paintHunt(on,e.message)}
+  finally{
+    changingHunt=false
+    $('huntAccount').disabled=$('huntSwitch').disabled=false
+    if(i!==Number($('huntAccount').value))refreshQuickHunt(true)
+  }
+}
+setInterval(()=>refreshQuickHunt(),2500)
 async function go(key,f=Number($('focus').value)){
   const p=['opt','stats'].includes(key)?'settings':key
   const changed=page!==p
   destination=key
+  $('quickHunt').hidden=p!=='game'
+  if(f>=0)$('huntAccount').value=String(f)
   page=p
+  if(p==='game')refreshQuickHunt(true)
   msg('')
   $('focus').value=String(f)
   await deck.layout(p,f,compact)

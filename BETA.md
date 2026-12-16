@@ -1,6 +1,12 @@
-# Smart Deck 1.5.0-beta.17 · Windows x64
+# Smart Deck 1.5.0-beta.18 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Hunt na tela inicial
+
+Escolha a conta ao lado de Iniciar Hunt. O botão inicia a busca de XP sem alterar o Auto Catch ou as rotas salvas. Parar Hunt cancela a busca. A busca rápida dura até a parada ou recarga.
+
+O painel /hunt precisa estar visível na mesma tela de jogo e mostrar o Pokémon e nível atuais. O Deck separa o histórico de abates da previsão do simulador. Se a área atual tem duração prevista menor que o intervalo real entre abates, a diferença estima o tempo de espera para outras áreas. Sem painel, o cálculo local é aproximado. A decisão final usa o XP medido.
 
 ## Busca de XP sem cadastro
 
