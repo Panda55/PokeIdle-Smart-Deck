@@ -147,8 +147,9 @@ jobs:
           target=$GITHUB_SHA
           if [[ "$VERSION" == 1.5.0-beta.18 ]]; then
             run=49704516510
-            target=40aa93faa11f3c7d666ba0506a86866dd938aad8
-            test "$(gh run view "$run" --json headSha,conclusion --jq '.headSha+"-"+.conclusion')" = "$target-success"
+            tested=40aa93faa11f3c7d666ba0506a86866dd938aad8
+            test "$(gh run view "$run" --json headSha,conclusion --jq '.headSha+"-"+.conclusion')" = "$tested-success"
+            gh api "repos/$GH_REPO/compare/$tested...$target" | jq -e '(.files|length)<300 and all(.files[]; .filename==".github/workflows/build.yml")'
           fi
           gh run download "$run" -n SmartDeck-Windows-x64 -D package
           cd package
