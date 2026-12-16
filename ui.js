@@ -23,7 +23,7 @@ function paintHunt(on,text){
   $('huntState').title=text
 }
 async function refreshQuickHunt(reset=false){
-  if(changingHunt||page!=='game')return
+  if(changingHunt||page!=='game'||(!reset&&document.hidden))return
   const i=Number($('huntAccount').value),request=++huntRequest
   if(reset){$('huntSwitch').disabled=true;$('huntState').textContent='Consultando conta…'}
   const x=await deck.farmSnapshot(i).catch(()=>null)
@@ -102,32 +102,46 @@ overview.innerHTML=`<h2>Rendimento das quatro contas</h2>
 <p id="farmCoverage"></p><small>Os totais somam as sessões disponíveis. Cada conta começa do zero quando a tela do jogo é recarregada. O ritmo usa até 5 minutos de combate.</small>`
 farmPanel.prepend(overview)
 farmTitle.textContent='Detalhes da conta selecionada'
+function updateLabel(node,value){
+  if(node.textContent!==value)node.textContent=value
+}
 function showFarmOverview(rows){
   const t=farmTotals(rows),fmt=n=>n.toLocaleString('pt-BR')
   const tiles=[['XP Pokémon',t.sessionXP],['XP treinador',t.sessionTrainer],['Abates',t.sessionKills],['XP Pokémon/h',t.measured?t.xp:null]]
-  $('farmMetrics').replaceChildren(...tiles.map(([label,value])=>{
-    const cell=document.createElement('div'),title=document.createElement('small'),number=document.createElement('b')
-    title.textContent=label
-    number.textContent=value===null||!t.online?'—':fmt(value)
-    cell.append(title,number)
-    return cell
-  }))
+  const metrics=$('farmMetrics'),list=$('farmRows')
+  tiles.forEach(([label,value],i)=>{
+    let cell=metrics.children[i]
+    if(!cell){
+      cell=document.createElement('div')
+      const title=document.createElement('small')
+      title.textContent=label
+      cell.append(title,document.createElement('b'))
+      metrics.append(cell)
+    }
+    updateLabel(cell.lastElementChild,value===null||!t.online?'—':fmt(value))
+  })
   const peak=Math.max(1,...rows.map(x=>x?.xp||0))
-  $('farmRows').replaceChildren(...rows.map((x,i)=>{
-    const row=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('span'),bar=document.createElement('progress')
-    title.textContent=prefs.names[i]+' · '+(x?x.hunt||'Sem hunt':'Sem dados')
-    bar.max=peak
-    bar.value=x?.xp||0
-    bar.setAttribute('aria-label','XP por hora de '+prefs.names[i]+' em relação ao maior ritmo')
-    detail.textContent=x?(x.kills?fmt(x.xp)+' XP/h · '+fmt(x.kills)+' abates/h':'Medindo ritmo')+
-      ' · '+fmt(x.sessionXP)+' XP Pokémon · '+fmt(x.sessionKills)+' abates na sessão':'—'
-    row.append(title,bar,detail)
-    return row
-  }))
+  rows.forEach((x,i)=>{
+    let row=list.children[i]
+    if(!row){
+      row=document.createElement('div')
+      row.append(document.createElement('b'),document.createElement('progress'),document.createElement('span'))
+      list.append(row)
+    }
+    const [title,bar,detail]=row.children
+    updateLabel(title,prefs.names[i]+' · '+(x?x.hunt||'Sem hunt':'Sem dados'))
+    if(bar.max!==peak)bar.max=peak
+    const xp=x?.xp||0
+    if(!bar.hasAttribute('value')||bar.value!==xp)bar.value=xp
+    const label='XP por hora de '+prefs.names[i]+' em relação ao maior ritmo'
+    if(bar.getAttribute('aria-label')!==label)bar.setAttribute('aria-label',label)
+    updateLabel(detail,x?(x.kills?fmt(x.xp)+' XP/h · '+fmt(x.kills)+' abates/h':'Medindo ritmo')+
+      ' · '+fmt(x.sessionXP)+' XP Pokémon · '+fmt(x.sessionKills)+' abates na sessão':'—')
+  })
   $('farmCoverage').textContent=t.online+'/4 contas com dados · '+t.measured+' com ritmo calculado · '+(t.measured?fmt(t.kills):'—')+' abates/h · '+new Date().toLocaleTimeString('pt-BR')
 }
 let farmReading=false;
-async function refreshFarm(){if(page!=='settings'||farmReading||document.hidden)return
+async function refreshFarm(){if(page!=='settings'||destination==='opt'||farmReading||document.hidden)return
   farmReading=true
   const i=idx()
   try{

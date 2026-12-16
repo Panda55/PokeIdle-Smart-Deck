@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.23 · Windows x64
+# Smart Deck 1.5.0-beta.24 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Desempenho na beta 24
+
+Estatísticas reutiliza os elementos das quatro contas. O painel de captura evita reescrever textos iguais e a tela de otimização dispensa consultas periódicas de farm.
 
 ## Primeiro uso na beta 23
 

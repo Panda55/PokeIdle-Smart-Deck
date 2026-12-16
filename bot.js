@@ -475,12 +475,16 @@ function throwProtected(button){
   }
 }
 let blockedBall=false
-function captureTick(){const chips=[...(document.getElementById('auto-ball-opts')||document).querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));$('stock').textContent=stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível';const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
+function updateDeckText(id,text){
+  const node=$(id)
+  if(node.textContent!==text)node.textContent=text
+}
+function captureTick(){const chips=[...(document.getElementById('auto-ball-opts')||document).querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));updateDeckText('stock',stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível');const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
 const live=new Set(all.map(t=>t.dataset.slot))
 for(const k of attempts.keys())if(!live.has(k))attempts.delete(k)
 const targets=all.filter(b=>visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true')
-$('targets').textContent='Alvos: '+targets.length
-$('counts').textContent='Cliques: '+throws+' | Shinies: '+shinies
+updateDeckText('targets','Alvos: '+targets.length)
+updateDeckText('counts','Cliques: '+throws+' | Shinies: '+shinies)
 if(!targets.length)blockedBall=false
 if(!catching()||busy||show||armed||!targets.length)return
 const now=performance.now()
@@ -551,10 +555,10 @@ function pause(value){
   $('stop').dataset.paused=String(value)
   try{localStorage.setItem('smartdeck:paused',String(value))}catch{}
 }
-$('capture').addEventListener('change',()=>{if($('capture').checked)setReason('');$('status').textContent=statusText()})
+$('capture').addEventListener('change',()=>{if($('capture').checked)setReason('');updateDeckText('status',statusText())})
 const catching=()=>!paused&&$('capture').checked
-$('start').onclick=()=>{pause(false);active=true;next=0;$('status').textContent=statusText();log('Automações ativadas')}
-$('stop').onclick=()=>{pause(true);if(armed)endRule("Regra interrompida pela pausa geral");quick=false;active=false;gen++;$('status').textContent=statusText();log('Tudo pausado')}
+$('start').onclick=()=>{pause(false);active=true;next=0;updateDeckText('status',statusText());log('Automações ativadas')}
+$('stop').onclick=()=>{pause(true);if(armed)endRule("Regra interrompida pela pausa geral");quick=false;active=false;gen++;updateDeckText('status',statusText());log('Tudo pausado')}
 $('scan').onclick=()=>run(false)
 let list=null, queued=false
 function tryCatch(){
@@ -583,12 +587,12 @@ function tick(){
     sample()
     const captureOn=catching()&&!busy&&!armed
     host.dataset.farmSnapshot=JSON.stringify({...sessionTotals,hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
-    $('current').textContent='Atual: '+current()
-    $('status').textContent=statusText()
+    updateDeckText('current','Atual: '+current())
+    updateDeckText('status',statusText())
     if(hunting()&&!busy&&!armed&&Date.now()>=next)run(true)
   }catch(e){if(armed)endRule("Regra interrompida. Confira o histórico.");quick=false;active=false;pause(true);gen++;log(e.message)}
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 23 carregado')
+log('Smart Deck 1.5 beta 24 carregado')
 })();
