@@ -1,0 +1,25 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {shinyForecast,preyBudget,preyReceipt}=require('./strategy')
+test('Prey budgets account for doubling and never round up',()=>{
+  assert.deepEqual(preyBudget(1000000,6999999),{total:3000000,rolls:2})
+  assert.deepEqual(preyBudget(2000000,6000000),{total:6000000,rolls:2})
+  assert.equal(preyBudget(1000000,999999).rolls,0)
+  assert.equal(preyBudget(1500000,3000000),null)
+})
+test('Reject unrelated, inconsistent or ambiguous confirmation dialogs',()=>{
+ const receipt={category:'Bônus',lead:'Trocar Bônus da cartela 1?',price:'1.000.000',balance:'3.000.000',after:'2.000.000'}
+ assert.ok(preyReceipt(receipt,1000000))
+ for(const change of [{category:'Estrelas'},{lead:'Bônus da cartela 2'},{after:'1'},{balance:'1.500'},{price:'1M'}])
+   assert.equal(preyReceipt({...receipt,...change},1000000),false)
+})
+test('Shiny encounter, capture, lure and threshold odds are distinct',()=>{
+ const p=shinyForecast(4,2,50,true)
+ assert.equal(p.seen,.75)
+ assert.equal(p.caught,.4375)
+ assert.equal(p.median,3)
+ assert.equal(p.p90,9)
+ assert.equal(shinyForecast(1,0,100).caught,0)
+ assert.equal(shinyForecast(20,100,0).median,null)
+ assert.throws(()=>shinyForecast(0,20,50))
+ assert.throws(()=>shinyForecast(20,20,101))
+})

@@ -184,3 +184,26 @@ function huntTrials(rows,base,player,live,moves=[],panel=[]){
     b.estimate-a.estimate||b.kph-a.kph||a.seconds-b.seconds).slice(0,3)
 }
 if(typeof module!=='undefined')module.exports.huntTrials=huntTrials
+
+function shinyForecast(den,n,catchPct,lure=false){
+  shinyChance(den,n)
+  if(!Number.isFinite(catchPct)||catchPct<0||catchPct>100)throw Error('Chance de captura de 0 a 100%.')
+  const p=Math.min(1,(lure?2:1)/den),joint=p*catchPct/100
+  const chance=x=>n===0?0:-Math.expm1(n*Math.log1p(-x))
+  const goal=x=>joint===0?null:joint===1?1:Math.ceil(Math.log1p(-x)/Math.log1p(-joint))
+  return {seen:chance(p),caught:chance(joint),expected:n*joint,median:goal(.5),p90:goal(.9)}
+}
+function preyBudget(cost,budget){
+  let rolls=0,total=0
+  if(!Number.isSafeInteger(cost)||!Number.isSafeInteger(budget)||cost<1000000||
+    !Number.isInteger(Math.log2(cost/1000000)))return null
+  while(cost<=budget-total){total+=cost;cost*=2;rolls++}
+  return {rolls,total}
+}
+function preyReceipt({lead,category,price,balance,after},cost){
+  const coins=s=>/^([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)$/.test(s)?Number(s.replaceAll('.','')):NaN
+  const available=coins(balance)
+  return /^b[oô]nus$/i.test(category)&&/\bb[oô]nus\b/i.test(lead)&&/\bcartela\s*(?:#|n[º°.]?)?\s*1\b/i.test(lead)&&
+    coins(price)===cost&&Number.isSafeInteger(available)&&available>=cost&&available-cost===coins(after)
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{shinyForecast,preyBudget,preyReceipt})

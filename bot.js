@@ -9,7 +9,7 @@
 (()=>{'use strict';
 if(document.getElementById('psb08'))return;
 const host=document.createElement('div');host.id='psb08';host.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;display:none!important';document.documentElement.append(host);const r=host.attachShadow({mode:'open'});
-r.innerHTML=`<style>*{box-sizing:border-box}section{width:min(320px,calc(100vw - 24px));max-height:85vh;overflow:auto;background:#101521;color:#eee;border:1px solid #9270ff;border-radius:12px;padding:14px;font:12px Arial;box-shadow:0 8px 30px #0009}header,label,nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}button{background:#7353c9;color:white;border:0;border-radius:6px;padding:9px;cursor:pointer}input[type=number]{width:65px;background:#20293a;color:white;border:1px solid #46516b;padding:5px}article{background:#1b2333;padding:10px;border-radius:8px;margin:8px 0}pre{white-space:pre-wrap;max-height:120px;overflow:auto;background:#090d16;color:#a1d9b4;padding:8px}small{color:#aab4ca}[hidden]{display:none!important}</style><section><header><b>SMART DECK v1.5</b><button id="min">−</button></header><main id="body"><article id="status">PAUSADO</article><nav><button id="ct">CAPTURA</button><button id="ht">HUNT</button><button id="mt">MARKET</button></nav><div id="cap"><label>Auto Capture <input id="capture" type="checkbox" checked></label><label>Fila rápida<input id="wave" type="checkbox" checked></label><label>Intervalo (s)<input id="cd" type="number" value="0.6" min="0.5" step="0.1"></label><label>Tentativas por alvo<input id="cl" type="number" value="1" min="1"></label><label>Pausar captura ao shiny<input id="sh" type="checkbox" checked></label><label>Pausar captura se Beast diminuir<input id="be" type="checkbox" checked></label><article id="targets"></article><article id="stock"></article><div id="counts"></div></div><div id="hunt" hidden><label>Auto Hunt<input id="auto" type="checkbox"></label><label>Recalcular (s)<input id="interval" type="number" value="60" min="60"></label><label>Ganho mínimo (%)<input id="gain" type="number" value="0" min="0"></label><label>Intervalo de viagem (s)<input id="retry" type="number" value="5" min="3"></label><label>Máximo de cliques<input id="max" type="number" value="24" min="1"></label><article id="current"></article><article id="best">Melhor hunt: ---</article><div id="travel"></div><button id="scan">ANALISAR AGORA</button></div><div id="market" hidden>Regras em Configurações.</div><nav><button id="start" style="background:#238653">ATIVAR</button><button id="stop" style="background:#a33e4e">PAUSAR</button></nav><pre id="log"></pre></main></section>`;
+r.innerHTML=`<style>*{box-sizing:border-box}section{width:min(320px,calc(100vw - 24px));max-height:85vh;overflow:auto;background:#101521;color:#eee;border:1px solid #9270ff;border-radius:12px;padding:14px;font:12px Arial;box-shadow:0 8px 30px #0009}header,label,nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}button{background:#7353c9;color:white;border:0;border-radius:6px;padding:9px;cursor:pointer}input[type=number]{width:65px;background:#20293a;color:white;border:1px solid #46516b;padding:5px}article{background:#1b2333;padding:10px;border-radius:8px;margin:8px 0}pre{white-space:pre-wrap;max-height:120px;overflow:auto;background:#090d16;color:#a1d9b4;padding:8px}small{color:#aab4ca}[hidden]{display:none!important}</style><section><header><b>SMART DECK v1.5</b><button id="min">−</button></header><main id="body"><article id="status">PAUSADO</article><nav><button id="ct">CAPTURA</button><button id="ht">HUNT</button><button id="mt">MARKET</button></nav><div id="cap"><label>Auto Capture <input id="capture" type="checkbox" checked></label><label>Fila rápida<input id="wave" type="checkbox" checked></label><label>Intervalo (s)<input id="cd" type="number" value="0.6" min="0.5" step="0.1"></label><label>Tentativas por alvo<input id="cl" type="number" value="1" min="1"></label><label>Pausar captura ao shiny<input id="sh" type="checkbox" checked></label><label>Pausar captura se Beast diminuir<input id="be" type="checkbox" checked></label><input id="exclusive" type="checkbox"><article id="targets"></article><article id="stock"></article><div id="counts"></div></div><div id="hunt" hidden><label>Auto Hunt<input id="auto" type="checkbox"></label><label>Recalcular (s)<input id="interval" type="number" value="60" min="60"></label><label>Ganho mínimo (%)<input id="gain" type="number" value="0" min="0"></label><label>Intervalo de viagem (s)<input id="retry" type="number" value="5" min="3"></label><label>Máximo de cliques<input id="max" type="number" value="24" min="1"></label><article id="current"></article><article id="best">Melhor hunt: ---</article><div id="travel"></div><button id="scan">ANALISAR AGORA</button></div><div id="market" hidden>Regras em Configurações.</div><nav><button id="start" style="background:#238653">ATIVAR</button><button id="stop" style="background:#a33e4e">PAUSAR</button></nav><pre id="log"></pre></main></section>`;
 const $=id=>r.getElementById(id), norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(), sleep=ms=>new Promise(a=>setTimeout(a,ms));
 let active=false,busy=false,gen=0,next=0,last=0,throws=0,shinies=0,changes=0,wasShiny=false,beast=null;const attempts=new Map();
 const num=(id,min,max,def)=>{const raw=$(id).value;const n=Number(raw);return Math.max(min,Math.min(max,raw!==''&&Number.isFinite(n)?n:def))};
@@ -69,6 +69,7 @@ let plan={mode:'xp',table:''}, armed=null, nextRule=0
 try {plan=JSON.parse(localStorage.getItem('deck15.plan'))||plan}catch{}
 let ruleNote='Sem regra ativa'
 function endRule(note){
+  if(armed?.kind==='prey')note+=' · reservado '+(armed.limit-armed.left).toLocaleString('pt-BR')+' Coins'
   armed=null
   ruleNote=note
   log(note)
@@ -98,7 +99,9 @@ host.strategy=(action,data)=>{
     tick()
     return true
   }
+  if(action==='dexOdds')return dexOdds()
   if(action==='preview'){
+    if(data.kind==='prey'){const {ok,text}=inspectPrey(data);return {ok,text}}
     if(armed)throw Error('Cancele a regra ativa antes de testar.')
     const {ok,text}=inspectMarket(data)
     return {ok,text}
@@ -133,6 +136,7 @@ host.strategy=(action,data)=>{
     if(armed)throw Error('Cancele a regra anterior antes de ativar outra')
     if(busy)throw Error('Aguarde o fim da análise ou viagem.')
     if(paused)throw Error('A conta está em pausa geral. Retome a conta antes de ativar uma regra.')
+    if(data.kind==='prey'){const check=inspectPrey(data);if(!check.ok)throw Error(check.text)}
     nextRule=0
     ruleNote=data.kind==='prey'?'Abra a primeira cartela.':'Abra a confirmação de uma unidade no Mercado.'
     armed={...data,left:data.limit,until:Date.now()+300000}
@@ -153,29 +157,72 @@ function inspectMarket(rule){
   const result=inspectOrder(rule,b.innerText.trim(),dialog.innerText)
   return result.ok?{...result,button:b}:result
 }
+function inspectPrey(rule){
+  const block=text=>({ok:false,text})
+  const cards=[...document.querySelectorAll('.pry-cartela[data-cartela="0"]')].filter(visible)
+  if(cards.length!==1||cards[0].classList.contains('bloqueada'))return block('Abra a primeira cartela desbloqueada.')
+  const card=cards[0]
+  if(find('#confirmar:not(.hidden)'))return block('Feche a confirmação aberta antes de iniciar.')
+  if(card.querySelector('.girando'))return block('Aguarde o fim da rolagem.')
+  const selected=card.querySelectorAll('.pry-c-bonus.on')
+  if(selected.length!==1)return block('Faça a rolagem gratuita primeiro.')
+  const current=selected[0].dataset.bonus
+  if(!['spawn','captura','dano','defesa'].includes(current))return block('Bônus desconhecido.')
+  if(current===rule.item)return block('Bônus alvo atingido.')
+  const buttons=[...card.querySelectorAll('button.pry-re[data-cat="bonus"]')].filter(visible)
+  if(buttons.length!==1||buttons[0].disabled)return block('Rolagem de bônus indisponível. Confira o saldo.')
+  const button=buttons[0],cost=preyCost(button.title,Number.MAX_SAFE_INTEGER)
+  const plan=preyBudget(cost,rule.left??rule.limit)
+  if(!plan)return block('Preço não reconhecido.')
+  if(!plan.rolls)return block('Orçamento insuficiente para '+cost.toLocaleString('pt-BR')+' Coins.')
+  return {ok:true,button,cost,text:current+' → '+rule.item+' · próxima '+cost.toLocaleString('pt-BR')+' Coins · até '+plan.rolls+' rolagens, total '+plan.total.toLocaleString('pt-BR')+' Coins.'}
+}
+function preyTick(){
+  const rule=armed
+  if(document.querySelector('.pry-cartela[data-cartela="0"] .girando')){ruleNote='Aguardando resultado';return}
+  const check=inspectPrey(rule)
+  if(!check.ok){endRule(check.text);return}
+  const {button,cost}=check
+  if(rule.previous&&cost!==rule.previous*2){
+    if(cost===rule.previous&&Date.now()-rule.sent<15000)return
+    endRule('Preço não avançou como previsto. Confira o resultado.');return
+  }
+  const token=gen
+  click(button,token)
+  const box=find('#confirmar:not(.hidden) #confirmar-texto')
+  const yes=find('#confirmar:not(.hidden) #confirmar-sim')
+  const read=selector=>box?.querySelector(selector)?.textContent.trim()||''
+  if(!box||!yes||yes.disabled||yes.classList.contains('perigo')||
+    box.querySelectorAll('.dlg-custo').length!==1||!box.querySelector('.dlg-custo-moeda.ouro')||
+    !preyReceipt({lead:read('.dlg-lead'),category:read('.dlg-ator.novo .dlg-ator-nome'),
+      price:read('.dlg-custo-num'),balance:read('.saldo > span'),after:read('.fim > b')},cost)||
+    rule!==armed||cost>rule.left||Date.now()>=rule.until){
+    endRule('Confirmação incompatível. Nenhum gasto autorizado pelo Deck. Feche o diálogo.');return
+  }
+  rule.left-=cost
+  rule.previous=cost
+  rule.sent=Date.now()
+  ruleNote='Reservado '+(rule.limit-rule.left).toLocaleString('pt-BR')+' Coins · aguardando resultado'
+  log(ruleNote)
+  click(yes,token)
+}
+function dexOdds(){
+  const base=find('.fi-cartao-shiny .fi-placa.shiny b')
+  const match=base?.textContent.trim().match(/^1\s+em\s+([\d.]+)$/i)
+  const den=Number(match?.[1].replaceAll('.',''))
+  if(!Number.isSafeInteger(den)||den<1)throw Error('Abra a ficha shiny da espécie na Pokédex.')
+  const balls=[...document.querySelectorAll('.fi-cartao-shiny .fi-tabela tbody tr')].filter(visible).map(row=>{
+    const pct=row.cells[2]?.textContent.trim().match(/^([\d,]+)\s*%$/)
+    return {name:row.cells[0]?.textContent.trim().slice(0,40),pct:Number(pct?.[1].replace(',','.'))}
+  }).filter(b=>b.name&&b.pct>=0&&b.pct<=100)
+  return {den,balls}
+}
 function ruleTick(){
   if(!armed)return
   if(Date.now()>armed.until){endRule('Regra expirada');return}
   if(Date.now()<nextRule)return
   nextRule=Date.now()+3000
-  if(armed.kind==='prey'){
-    const card=document.querySelector('.pry-cartela')
-    if(!visible(card)||card.classList.contains('bloqueada'))return
-    const selected=card.querySelectorAll('.pry-c-bonus.on')
-    if(selected.length!==1)return
-    if(selected[0].dataset.bonus===armed.item){endRule('Bônus alvo atingido');return}
-    const buttons=[...card.querySelectorAll('button.pry-re')].filter(b=>visible(b)&&b.title.startsWith('Roletar só Bônus'))
-    if(buttons.length!==1||buttons[0].disabled)return
-    const b=buttons[0],cost=preyCost(b.title,armed.left)
-    if(!cost){endRule('Prey parado por preço ou orçamento');return}
-    if(cost<=(armed.previous||0))return
-    armed.previous=cost
-    armed.left-=cost
-    log('Prey reservado '+cost+' Coins. Saldo do limite '+armed.left)
-    if(!armed.left)endRule('Orçamento reservado por completo')
-    click(b,gen)
-    return
-  }
+  if(armed.kind==='prey')return preyTick()
   const check=inspectMarket(armed)
   if(!check.ok){ruleNote=check.text;return}
   const b=check.button
@@ -320,23 +367,47 @@ function area(t){const a=[...document.querySelectorAll('button.ml-linha[data-slu
 async function openArea(t,g){if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g);const reg=await wait(()=>[...document.querySelectorAll('.mapa-reg-bt[data-regiao]')].find(e=>visible(e)&&norm(e.dataset.regiao)===t.region),g);if(reg.getAttribute('aria-selected')!=='true')click(reg,g);await sleep(700);check(g);await listMode(g);const s=await wait(()=>find('#f-mapa'),g);s.value=t.name;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return await wait(()=>area(t),g)}
 async function travel(t,g){const end=Date.now()+120000;const limit=Math.floor(num('max',1,24,24));let clicks=0;await openArea(t,g);while(Date.now()<end&&clicks<limit){check(g);if(!hunting())throw Error('Viagem cancelada');if(same(t,current()))break;let a=area(t);if(!a)a=await openArea(t,g);check(g);if(same(t,current()))break;if(t.owner&&(playerInfo().name!==t.owner||a.dataset.slug!==t.slug||a.classList.contains('travada')||a.getAttribute('aria-disabled')==='true'))throw Error('Pokémon ou mapa mudou. Viagem cancelada.');if(!a.disabled&&a.getAttribute('aria-disabled')!=='true'){click(a,g);if(!same(t,current()))confirmCompact(t,g);clicks++;log('Viagem: clique '+clicks+'/'+limit)}else log('Aguardando cooldown do botão');const until=Math.min(end,Date.now()+num('retry',3,60,5)*1000);while(Date.now()<until){check(g);if(same(t,current()))break;$('travel').textContent='Viagem: '+clicks+'/'+limit+' | próximo clique em '+Math.ceil((until-Date.now())/1000)+'s';await sleep(250)}if(same(t,current()))break}if(!same(t,current()))throw Error('Viagem não confirmada; limite atingido');changes++;$('travel').textContent='Viagens confirmadas: '+changes;log('Hunt confirmada: '+t.name)}
 async function run(go){if(busy||armed)return;busy=true;const g=gen;try{if(quick||plan.mode==="smart"){await smartHunt(g,go);return}const result=await analyze(g);check(g);if(!result)return;const {best,gain}=result;if(go&&active&&$('auto').checked&&!same(best,current())&&gain!==null&&gain>0&&gain>=num('gain',0,100,0))await travel(best,g);else log(same(best,current())?'Já está na melhor hunt.':'Análise concluída; sem viagem.')}catch(e){log(e.message);if(g===gen){if(quick||plan.mode==='smart')$('best').textContent='Busca interrompida · '+e.message;if(quick){quick=false;return}$('auto').checked=false;$('auto').dispatchEvent(new Event('change'));log('Auto Hunt desativado para verificação.')}}finally{busy=false;next=Date.now()+(quick||plan.mode==='smart'?5000:num('interval',60,3600,60)*1000)}}
+function ballOptions(){
+  return [...document.querySelectorAll('#caidos-bolas button.caidos-bola[title]')].filter(b=>
+    visible(b)&&!b.disabled&&!b.classList.contains('vazio')&&b.getAttribute('aria-disabled')!=='true')
+}
+const ballName=b=>norm(b?.title.split(' —')[0])
+const shinyTarget=b=>b.dataset.shiny==='true'||(b.dataset.shiny==null&&/^shiny\s+\S/i.test(b.querySelector('.caido-quem')?.textContent.trim()||''))
+function throwProtected(button){
+  const options=ballOptions(),selected=options.filter(b=>b.classList.contains('on'))
+  if(selected.length!==1)return false
+  const normal=options.find(b=>!ballName(b).includes('beast')&&/ball$/.test(ballName(b))&&b.classList.contains('on'))||
+    options.find(b=>['poke ball','great ball','ultra ball'].includes(ballName(b)))
+  const rare=options.find(b=>ballName(b)==='beast ball')
+  const useRare=$('exclusive').checked&&shinyTarget(button)&&rare
+  const choice=useRare?rare:normal
+  if(!choice||useRare&&!normal||button.disabled||!visible(button))return false
+  const before=ballName(normal)
+  const chosen=ballName(choice)
+  try{
+    if(!choice.classList.contains('on'))choice.click()
+    const on=ballOptions().filter(b=>b.classList.contains('on'))
+    if(on.length!==1||ballName(on[0])!==chosen||!visible(button)||button.disabled||
+      !catching()||busy||armed||(chosen==='beast ball'&&!shinyTarget(button)))return false
+    button.click()
+    return true
+  }finally{
+    if(useRare){
+      const back=ballOptions().find(b=>ballName(b)===before)
+      if(back&&!back.classList.contains('on'))back.click()
+      if(!back||!ballOptions().some(b=>ballName(b)===before&&b.classList.contains('on')))pause(true)
+    }
+  }
+}
+let blockedBall=false
 function captureTick(){const chips=[...document.querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));$('stock').textContent=stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível';const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
 const live=new Set(all.map(t=>t.dataset.slot))
 for(const k of attempts.keys())if(!live.has(k))attempts.delete(k)
 const targets=all.filter(b=>visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true')
 $('targets').textContent='Alvos: '+targets.length
 $('counts').textContent='Cliques: '+throws+' | Shinies: '+shinies
+if(!targets.length)blockedBall=false
 if(!catching()||busy||show||armed||!targets.length)return
-const balls=[...document.querySelectorAll('button.caidos-bola.on[title]')].filter(visible)
-const selected=balls.length?balls:chips.filter(b=>b.classList.contains('on')&&!b.classList.contains('vazio'))
-if($('be').checked&&selected.some(b=>b.title.startsWith('Beast Ball'))){
-  $('capture').checked=false
-  $('capture').dispatchEvent(new Event('change'))
-  setReason('beast')
-  log('Beast Ball selecionada. Captura pausada.')
-  return
-}
-if(balls.some(b=>b.disabled||b.getAttribute('aria-disabled')==='true'||b.classList.contains('vazio')))return
 const now=performance.now()
 const max=num('cl',1,10,1)
 const eligible=targets.map(button=>{
@@ -360,16 +431,21 @@ const fast=$('wave').checked&&now<waveUntil
 const gap=fast?500:interval
 const due=({entry})=>Math.max(last?last+gap:0,entry.count?entry.at+interval:0)
 const ready=eligible.filter(t=>due(t)<=now).sort((a,b)=>
-  a.entry.count-b.entry.count||a.entry.life-b.entry.life||a.entry.at-b.entry.at)
+  Number(shinyTarget(b.button))-Number(shinyTarget(a.button))||a.entry.count-b.entry.count||a.entry.life-b.entry.life||a.entry.at-b.entry.at)
 if(!ready.length){
   scheduleThrow(Math.min(...eligible.map(due))-now)
   return
 }
 const {button,entry}=ready[0]
+if(!throwProtected(button)){
+  if(!blockedBall)log('Sem bola normal confirmada. Verifique a seleção.')
+  blockedBall=true
+  return
+}
+blockedBall=false
 last=now
 entry.at=now
 entry.count++
-button.click()
 lastThrow=Date.now()
 throws++
 log('Captura: '+entry.name)
@@ -380,7 +456,7 @@ function scheduleThrow(delay){
   clearTimeout(throwTimer)
   throwTimer=setTimeout(tryCatch,Math.max(10,Math.ceil(delay)))
 }
-const ids=['capture','cd','cl','sh','be','wave','auto','interval','gain','retry','max'];for(const id of ids){const e=$(id);try{const v=localStorage.getItem('smartdeck:'+id);if(v!==null){if(e.type==='checkbox')e.checked=v==='true';else e.value=v;}e.addEventListener('change',()=>localStorage.setItem('smartdeck:'+id,e.type==='checkbox'?String(e.checked):e.value));}catch{}};let reason=''
+const ids=['capture','cd','cl','sh','be','exclusive','wave','auto','interval','gain','retry','max'];for(const id of ids){const e=$(id);try{const v=localStorage.getItem('smartdeck:'+id);if(v!==null){if(e.type==='checkbox')e.checked=v==='true';else e.value=v;}e.addEventListener('change',()=>localStorage.setItem('smartdeck:'+id,e.type==='checkbox'?String(e.checked):e.value));}catch{}};let reason=''
 try{reason=localStorage.getItem('smartdeck:reason')||''}catch{}
 function setReason(value){
   reason=value
@@ -391,7 +467,7 @@ function captureReason(){
   if(busy)return 'travel'
   if(armed)return 'rule'
   if(!$('capture').checked)return reason||'disabled'
-  return 'running'
+  return blockedBall?'ball':'running'
 }
 let paused=false
 try{paused=localStorage.getItem('smartdeck:paused')==='true'}catch{}
@@ -439,5 +515,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 18 carregado')
+log('Smart Deck 1.5 beta 19 carregado')
 })();

@@ -34,7 +34,7 @@ let membership,win,tray,quitting=false,page='game',focus=-1;const views=[],healt
 const origin=u=>{try{return new URL(u).origin}catch{return ''}};
 const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
-const ids=['capture','cd','cl','sh','be','wave','auto','interval','gain','retry','max'];
+const ids=['capture','cd','cl','sh','be','exclusive','wave','auto','interval','gain','retry','max'];
 const limits={cd:[0.5,60],cl:[1,10],interval:[60,3600],gain:[0,100],retry:[3,60],max:[1,24]};
 function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
 let railWidth=204
@@ -64,14 +64,14 @@ async function command(i,action,settings){const wc=account(i);if(!trusted(wc.get
 handle('deck:strategy',async(i,action,data={})=>{
   const wc=account(i)
   if(!trusted(wc.getURL()))throw Error('Abra o jogo')
-  if(!['read','plan','arm','cancel','catchOn','catchOff','huntStart','huntStop','ruleStatus','preview'].includes(action))throw Error('Ação inválida')
+  if(!['read','plan','arm','cancel','catchOn','catchOff','dexOdds','huntStart','huntStop','ruleStatus','preview'].includes(action))throw Error('Ação inválida')
   const {mode,table,kind,limit,item}=data
   if(action==='plan'){
     if(!['smart','xp','shiny','outland','hybrid'].includes(mode)||typeof table!=='string'||table.length>40000)throw Error('Plano inválido')
     require('./strategy').routes(table)
   }
   if(pro&&action==='arm')throw Error('Apenas simulação nesta edição')
-  if(action==='preview'&&kind==='prey')throw Error('Selecione Compra ou Venda')
+
   if(action==='arm'||action==='preview'){
     if(!['prey','buy','sell'].includes(kind)||!Number.isSafeInteger(limit)||limit<1||
        typeof item!=='string'||!item.trim()||item.length>100||/[\r\n]/.test(item)||

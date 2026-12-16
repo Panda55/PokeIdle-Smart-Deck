@@ -79,7 +79,10 @@ app.whenReady().then(async()=>{
   const {invokeRule}=require('./rule-bridge')
   const wc=windows[0].webContents
   const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
-  await wc.executeJavaScript('(()=>{'+script+'\n})()')
+  const instrumented=script.replace('setInterval(tick,1250)','window.farmTest={roll:preyTick,fire:throwProtected};setInterval(tick,1250)')
+  await wc.executeJavaScript('(()=>{'+instrumented+'\n})()')
+  const protection=await wc.executeJavaScript('('+testFarm.toString()+')()')
+  assert.deepEqual(protection,[true,0,1,2000000,1,false,1000,12.5,'Ultra','Beast','Ultra',false])
   // Exercise reward collection, full log redraw and adaptive selection without network.
   const burst=await wc.executeJavaScript('('+loadHunt.toString()+')(10)')
   assert.deepEqual(burst,[1200,144000,null,1200,144000,null])
@@ -149,6 +152,7 @@ app.whenReady().then(async()=>{
     r.getElementById('cd').value='2'
     r.getElementById('cl').value='6'
     const list=document.createElement('div')
+    document.body.insertAdjacentHTML('beforeend','<div id="caidos-bolas"><button class="caidos-bola on" title="Poke Ball — você tem 99"></button></div>')
     list.id='caidos-lista'
     window.shots=[]
     for(let i=1;i<=4;i++){
@@ -254,4 +258,52 @@ async function mapRegression(){
     for(let i=0;i<80&&!q('#hud-hunt').textContent.startsWith('B');i++)await new Promise(resolve=>setTimeout(resolve,100))
     return [q('#hud-hunt').textContent,r.getElementById('best').textContent]
   }finally{Date.now=original;r.getElementById('stop').click()}
+}
+
+function testFarm(){
+  const section=document.createElement('section')
+  section.innerHTML=`<section class="pry-cartela" data-cartela="0"><div class="pry-c-bonus on" data-bonus="dano"></div><button class="pry-re" data-cat="bonus" title="Roletar só Bônus de novo: 1.000.000 Coins">Rolar</button></section>
+    <div id="confirmar" hidden><div id="confirmar-texto"><div class="dlg-ator novo"><span class="dlg-ator-nome">Bônus</span></div><p class="dlg-lead">Trocar o bônus da cartela 1?</p>
+    <div class="dlg-custo"><i class="dlg-custo-moeda ouro"></i><span class="dlg-custo-num">1.000.000</span><div class="saldo"><span>3.000.000</span></div><div class="fim"><b>2.000.000</b></div></div></div><button id="confirmar-sim">Confirmar</button></div>
+    <div class="fi-cartao-shiny"><div class="fi-placa shiny"><b>1 em 1.000</b></div><table class="fi-tabela"><tr><td>Ultra Ball</td><td>2</td><td>12,5%</td></tr></table></div>
+    <div id="caidos-bolas"><button class="caidos-bola on" title="Ultra Ball — você tem 20">Ultra</button><button class="caidos-bola" title="Beast Ball — você tem 2">Beast</button></div>
+    <button id="target" class="caido" data-slot="1"><span class="caido-quem">Alvo</span></button>`
+  document.body.append(section)
+  const q=s=>section.querySelector(s),api=document.getElementById('psb08').strategy
+  const rule={kind:'prey',item:'spawn',limit:3000000}
+  let paid=0
+  q('.pry-re').onclick=()=>q('#confirmar').hidden=false
+  q('#confirmar-sim').onclick=()=>{paid++;q('#confirmar').hidden=true}
+  const result=[api('preview',rule).ok,paid]
+  api('arm',rule)
+  window.farmTest.roll()
+  window.farmTest.roll()
+  result.push(paid,api('read').remaining)
+  api('cancel')
+  q('.dlg-custo-num').textContent='2.000.000'
+  api('arm',rule)
+  window.farmTest.roll()
+  result.push(paid,api('ruleStatus').running)
+  q('#confirmar').hidden=true
+  const odds=api('dexOdds')
+  result.push(odds.den,odds.balls[0].pct)
+  const exclusive=document.getElementById('psb08').shadowRoot.getElementById('exclusive')
+  exclusive.checked=true
+  for(const b of section.querySelectorAll('.caidos-bola'))b.onclick=()=>{
+    q('.caidos-bola.on').classList.remove('on');b.classList.add('on')
+  }
+  const target=q('#target')
+  target.onclick=()=>result.push(q('.caidos-bola.on').textContent)
+  window.farmTest.fire(target)
+  target.dataset.shiny='true'
+  window.farmTest.fire(target)
+  result.push(q('.caidos-bola.on').textContent)
+  delete target.dataset.shiny
+  q('.caidos-bola.on').remove()
+  q('.caidos-bola').classList.add('on')
+  result.push(window.farmTest.fire(target))
+  exclusive.checked=false
+  section.remove()
+  delete window.farmTest
+  return result
 }

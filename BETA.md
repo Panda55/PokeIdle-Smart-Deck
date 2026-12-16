@@ -1,6 +1,14 @@
-# Smart Deck 1.5.0-beta.18 · Windows x64
+# Smart Deck 1.5.0-beta.19 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Prey e shiny na beta 19
+
+Na primeira cartela do Prey, faça o giro grátis, escolha o Pokémon e mantenha a janela aberta. Pare a Hunt rápida. Em Farm Automático → Prey e Mercado, escolha o bônus e o teto de Coins. Testar sem gastar calcula quantas rolagens cabem no teto. Ativar Auto Prey autoriza a confirmação de gastos reais do jogo durante até cinco minutos. O Deck interrompe ao atingir a meta, ao faltar orçamento ou ao encontrar dados incompatíveis. O valor reservado pode incluir uma solicitação recusada pelo servidor.
+
+Na aba Shiny, abra a ficha da Pokédex antes de ler os dados ou informe a taxa base. As chances pressupõem tentativas independentes e não incluem a garantia por tempo de isca.
+
+Em Captura e Hunt, a opção de Beast é desligada inicialmente. Requer identificação positiva no alvo antes do arremesso e uma bola comum disponível. O anúncio posterior não é prova. Sem marcador confiável no jogo, a troca não acontece. Desmarque Beast na automação nativa do jogo. A proteção de estoque, se ativa, pausa inclusive após uso intencional.
 
 ## Hunt na tela inicial
 

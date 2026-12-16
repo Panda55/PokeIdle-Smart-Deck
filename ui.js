@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Monitorar Beast Ball'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<6?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}
+const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Pausar se o estoque de Beast diminuir'],['exclusive','Usar Beast somente em alvo marcado shiny'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<7?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}
 let compact=localStorage.getItem('deck.compact')==='1',destination='game'
 function paintRail(){
   document.body.classList.toggle('compact',compact)
@@ -126,16 +126,19 @@ planPanel.innerHTML=`
 <button id="savePlan">Salvar rotas nesta conta</button>
 </details><output id="planMsg"></output>
 </details><details open><summary>Shiny · chance de pelo menos um encontro</summary>
-<div class="bar"><label>1 em <input id="den" type="number" min="1"></label><label>Encontros <input id="tries" type="number" min="0"></label></div>
-<output id="chance"></output>
-<p>Estimativa para encontros independentes com taxa constante, sem garantia de captura.</p>
+<div class="bar"><label>1 em <input id="den" type="number" min="1"></label><label>Tentativas <input value="100" id="tries" type="number" min="0"></label></div>
+<div class="bar"><button id="dexRead">Ler Pokédex aberta</button><select id="dexBalls" aria-label="Bola da Pokédex"><option value="">Bola manual</option></select>
+<label>Captura (%) <input type="number" min="0" max="100" id="catchPct" step="any" placeholder="%"></label>
+<label><input type="checkbox" id="lure"> Isca ×2</label></div>
+<output id="dexInfo"></output><p>Encontrar ao menos um shiny · <output id="chance"></output></p><output id="joint"></output>
+<p>Estimativa para encontros independentes com taxa constante, sem garantia de captura. Use a taxa base sem isca. A garantia especial por tempo de isca não entra no cálculo. Ative a opção Beast em Captura e Hunt. O uso exige marcação shiny no próprio alvo e uma bola normal disponível. Anúncios gerais não autorizam o uso. Desmarque a Beast no Auto Catch do próprio jogo, que funciona separadamente.</p>
 </details><details open><summary id="marketHeading">Prey e Mercado</summary>
-<p id="ruleGuide">Abra a tela correspondente no jogo. A regra funciona sem ativar o Auto Hunt. Por até 5 minutos, caça e captura ficam suspensas. Prey procura o bônus na primeira cartela e reserva o custo antes de cada clique. O Mercado não busca ofertas. Confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
+<p id="ruleGuide">Abra a tela correspondente no jogo. A regra funciona sem ativar o Auto Hunt. Por até 5 minutos, caça e captura ficam suspensas. Auto Prey confirma gastos reais em Coins apenas para o bônus da primeira cartela. Faça o giro grátis e escolha o Pokémon no jogo. Teste o orçamento antes de ativar. O preço dobra a cada giro. O Mercado não busca ofertas. Confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
 <div class="bar"><select id="rule"><option value="prey">Prey · orçamento em Coins</option><option value="buy">Compra · máximo em gemas</option><option value="sell">Venda · mínimo em gemas</option></select>
 <select id="bonus"><option>spawn</option><option>captura</option><option>dano</option><option>defesa</option></select>
 <input id="item" hidden placeholder="Nome exato do item">
 <input id="limit" type="number" min="1" placeholder="Limite">
-<button id="preview" hidden>Testar sem gastar</button><button id="arm">Ativar regra</button><button id="cancel">Cancelar regra</button></div>
+<button id="preview">Testar sem gastar</button><button id="arm">Ativar Auto Prey</button><button id="cancel">Cancelar regra</button></div>
 <output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Divisórias da grade</summary><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p></details>`
 $('settings').append(planPanel)
 const sections=document.createElement('nav')
@@ -210,23 +213,54 @@ $('savePlan').onclick=async()=>{
     if(i===idx())$('planMsg').textContent=count===1?'1 rota salva':count+' rotas salvas'
   }catch(e){if(i===idx())$('planMsg').textContent=e.message}
 }
-$('den').oninput=$('tries').oninput=()=>{
+function calculateShiny(){
   try{
-    const p=shinyChance($('den').valueAsNumber,$('tries').valueAsNumber)
-    $('chance').textContent=p.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:6})
-  }catch(e){$('chance').textContent=e.message}
+    if($('catchPct').value===''){
+      const p=shinyForecast($('den').valueAsNumber,$('tries').valueAsNumber,0,$('lure').checked)
+      $('chance').textContent=p.seen.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:6})
+      $('joint').textContent='Escolha a bola ou informe a chance de captura.'
+      return
+    }
+    const p=shinyForecast($('den').valueAsNumber,$('tries').valueAsNumber,$('catchPct').valueAsNumber,$('lure').checked)
+    const pct=n=>n.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:6})
+    const count=n=>n==null?'inalcançável':n.toLocaleString('pt-BR')
+    $('chance').textContent=pct(p.seen)
+    $('joint').textContent='Capturar ao menos um shiny · '+pct(p.caught)+' | Média esperada · '+p.expected.toLocaleString('pt-BR',{maximumFractionDigits:4})+
+      ' | Tentativas para 50% · '+count(p.median)+' | Para 90% · '+count(p.p90)
+  }catch(e){$('chance').textContent=e.message;$('joint').textContent=''}
 }
+for(const id of ['den','tries','catchPct','lure'])$(id).oninput=calculateShiny
+$('dexRead').onclick=async()=>{
+  const i=idx()
+  try{
+    const data=await deck.strategy(i,'dexOdds')
+    if(i!==idx())return
+    $('den').value=data.den
+    $('catchPct').value=''
+    $('dexBalls').replaceChildren(new Option('Bola manual',''))
+    for(const b of data.balls)$('dexBalls').add(new Option(b.name,String(b.pct)))
+    $('dexInfo').textContent='Taxa arredondada da ficha aberta. Confira a bola.'
+    calculateShiny()
+  }catch(e){if(i===idx())$('dexInfo').textContent=e.message}
+}
+$('dexBalls').onchange=()=>{if($('dexBalls').value!=='')$('catchPct').value=$('dexBalls').value;calculateShiny()}
+$('catchPct').oninput=()=>{$('dexBalls').value='';calculateShiny()}
+$('account').addEventListener('change',()=>{
+  $('dexBalls').replaceChildren(new Option('Bola manual',''))
+  for(const id of ['den','catchPct','chance','joint','dexInfo']){if($(id).tagName==='INPUT')$(id).value='';else $(id).textContent=''}
+  $('lure').checked=false
+})
 let previewSeq=0
 function resetPreview(){
   previewSeq++
   $('previewResult').textContent=''
   $('previewResult').removeAttribute('data-state')
 }
-for(const id of ['item','limit'])$(id).addEventListener('input',resetPreview)
+for(const id of ['item','limit','bonus'])$(id).addEventListener('input',resetPreview)
 $('preview').onclick=async()=>{
   resetPreview()
   const request=previewSeq,i=idx()
-  const rule={kind:$('rule').value,item:$('item').value.trim(),limit:$('limit').valueAsNumber}
+  const rule={kind:$('rule').value,item:$('rule').value==='prey'?$('bonus').value:$('item').value.trim(),limit:$('limit').valueAsNumber}
   try{
     const check=await deck.strategy(i,'preview',rule)
     if(request!==previewSeq||i!==idx())return
@@ -238,8 +272,8 @@ $('preview').onclick=async()=>{
 }
 $('rule').onchange=()=>{
   resetPreview()
-  $('preview').hidden=$('rule').value==='prey'
-  $('arm').textContent=$('preview').hidden?'Ativar regra':'Ativar ordem real'
+  $('preview').hidden=false
+  $('arm').textContent=$('rule').value==='prey'?'Ativar Auto Prey':'Ativar ordem real'
   $('bonus').hidden=$('rule').value!=='prey'
   $('item').hidden=!$('bonus').hidden
   $('limit').value=''
@@ -268,14 +302,20 @@ for(const action of ['arm','cancel'])$(action).onclick=async()=>{
   $('ruleMsg').textContent=''
   $(action).disabled=true
   try{
+    if(action==='arm'&&kind==='prey'){
+      const check=await deck.strategy(i,'preview',{kind,limit,item})
+      if(i!==idx()||seq!==ruleSeq)return
+      if(!check.ok)throw Error(check.text)
+      if(!confirm('Conta '+(i+1)+' · Primeira cartela · '+check.text+' Autorizar até '+limit.toLocaleString('pt-BR')+' Coins reais do jogo?'))return
+    }
     const result=await deck.strategy(i,action,{kind,limit,item})
     if(i===idx()&&seq===ruleSeq)presentRule(result)
   }catch(e){
     if(i===idx()){$('ruleMsg').textContent=e.message;refreshRule()}
-  }
+  }finally{if(i===idx())refreshRule()}
 }
 const captureStates={
-  running:'Auto Catch ligado', disabled:'Auto Catch desligado', paused:'Tudo pausado',
+  ball:'Escolha uma bola normal',running:'Auto Catch ligado', disabled:'Auto Catch desligado', paused:'Tudo pausado',
   rule:'Prey ou Mercado em andamento',travel:'Analisando hunt ou viajando',
   shiny:'Pausa de segurança · shiny',beast:'Pausa de segurança · Beast Ball',
   error:'Falha na captura · confira a atividade'
