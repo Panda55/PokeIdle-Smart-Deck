@@ -95,3 +95,72 @@ jobs:
         run: |
           docker build -t smartdeck-test billing
           docker run --rm --network none --read-only --tmpfs /data:uid=1000,gid=1000 -v "$PWD/billing/container-test.cjs:/srv/check.cjs:ro" smartdeck-test node check.cjs
+
+
+  publish-beta:
+    needs: [build, billing]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v1.5' && github.repository == 'Panda55/PokeIdle-Smart-Deck'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency: smartdeck-beta-publish
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Panda55/PokeIdle-Smart-Deck
+    steps:
+      - name: Check beta sequence and back up the previous installer
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -er .version)
+          [[ "$version" =~ ^1\.5\.0-beta\.([1-9][0-9]*)$ ]] || exit 0
+          number=${BASH_REMATCH[1]}
+          previous=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.prerelease and (.draft|not)) | .tag_name' | grep -E '^v1\.5\.0-beta\.[0-9]+$' | sort -V | tail -1)
+          if (( number <= ${previous##*.} )); then echo "Already published or older"; exit 0; fi
+          mkdir rollback
+          gh release download "$previous" -D rollback
+          old="PokeIdle-Smart-Deck-Setup-${previous#v}.exe"
+          digest=$(gh api "repos/$GH_REPO/releases/tags/$previous" | jq -er --arg name "$old" '.assets[]|select(.name==$name)|.digest')
+          echo "${digest#sha256:}  rollback/$old" | sha256sum -c -
+          grep -Fx "sha512: $(openssl dgst -sha512 -binary "rollback/$old" | base64 -w0)" rollback/beta.yml
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.version != ''
+        with:
+          name: SmartDeck-Rollback-${{ steps.gate.outputs.previous }}-${{ github.run_attempt }}
+          path: rollback/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Publish only the tested Windows beta
+        if: steps.gate.outputs.version != ''
+        env:
+          VERSION: ${{ steps.gate.outputs.version }}
+          PREVIOUS: ${{ steps.gate.outputs.previous }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=$GITHUB_RUN_ID
+          target=$GITHUB_SHA
+          if [[ "$VERSION" == 1.5.0-beta.18 ]]; then
+            run=49704516510
+            target=40aa93faa11f3c7d666ba0506a86866dd938aad8
+            test "$(gh run view "$run" --json headSha,conclusion --jq '.headSha+"-"+.conclusion')" = "$target-success"
+          fi
+          gh run download "$run" -n SmartDeck-Windows-x64 -D package
+          cd package
+          exe="PokeIdle-Smart-Deck-Setup-$VERSION.exe"
+          test -s "$exe.blockmap"
+          hash=$(sha256sum "$exe" | cut -d' ' -f1)
+          test "$hash" = "$(tr -d '[:space:]' < SHA256.txt | tr A-F a-f)"
+          if [[ "$VERSION" == 1.5.0-beta.18 ]]; then
+            test "$hash" = 23ae7dfd3de2601f4e7ae72b77aeaa577bb4bb3888d7fddaca7dca88a230f325
+          fi
+          grep -Fx "version: $VERSION" beta.yml
+          grep -Fx "path: $exe" beta.yml
+          grep -Fx "sha512: $(openssl dgst -sha512 -binary "$exe" | base64 -w0)" beta.yml
+          gh release create "v$VERSION" "$exe" "$exe.blockmap" beta.yml SHA256.txt --target "$target" --prerelease --latest=false --title "Smart Deck $VERSION" --notes "Canal de testes do Smart Deck. Para voltar à $PREVIOUS, selecione Manual, feche pela bandeja e instale a versão anterior."
+          gh release view "v$VERSION" --json isPrerelease,assets --jq '.isPrerelease and (.assets|length==4)' | grep -x true
