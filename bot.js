@@ -590,5 +590,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 22 carregado')
+log('Smart Deck 1.5 beta 23 carregado')
 })();

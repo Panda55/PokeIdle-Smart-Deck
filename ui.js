@@ -450,7 +450,31 @@ backgroundMode()
 $('repairGrid').onclick=()=>deck.restoreGrid().catch(e=>msg(e.message))
 deck.onGridRestored(()=>go('game',-1).catch(e=>msg(e.message)))
 
-$('openAccounts').onclick=()=>go('accounts')
+const guideKey='deck.guide.dismissed'
+function displayGuide(show,save=false){
+  $('firstGuide').hidden=!show
+  $('showGuide').hidden=show
+  if(save){
+    try{localStorage.setItem(guideKey,show?'0':'1')}catch{msg('Preferência válida apenas nesta janela.')}
+    $(show?'openAccounts':'showGuide').focus()
+  }
+}
+try{displayGuide(localStorage.getItem(guideKey)!=='1')}catch{displayGuide(true)}
+$('showGuide').onclick=()=>displayGuide(true,true)
+$('hideGuide').onclick=()=>displayGuide(false,true)
+for(const [id,key,target] of [
+  ['openAccounts','accounts','title'],['guideCapture','settings','account'],
+  ['guideHunt','game','huntAccount'],['guideOpt','opt','perfMode']
+]){
+  $(id).onclick=async()=>{
+    try{
+      await go(key)
+      if(destination!==key)return
+      if(target==='title')$('title').tabIndex=-1
+      $(target).focus()
+    }catch(e){msg(e.message)}
+  }
+}
 deck.version().then(v=>{$('buildVersion').textContent=v||''})
 $('report').onclick=async()=>{
   $('reportText').textContent=await deck.report()

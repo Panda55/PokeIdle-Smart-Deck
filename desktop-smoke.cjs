@@ -83,6 +83,15 @@ async function test(){
   await waitFor(()=>left()===initial,'sidebar expanded')
   await run("document.querySelector('[data-page=help]').click()")
   await waitFor(()=>run("!document.getElementById('help').hidden"),'help')
+  await run("document.getElementById('hideGuide').click()")
+  assert.equal(await run("document.getElementById('firstGuide').hidden"),true)
+  await run("document.getElementById('showGuide').click()")
+  for(const [button,target] of Object.entries({openAccounts:'title',guideCapture:'account',guideHunt:'huntAccount',guideOpt:'perfMode'})){
+    await run(`document.getElementById('${button}').click()`)
+    await waitFor(()=>run(`document.activeElement.id==='${target}'`),button)
+    await run("document.querySelector('[data-page=help]').click()")
+    await waitFor(()=>run("!document.getElementById('help').hidden"),'return to guide')
+  }
   await run("deck.restoreGrid()")
   await delay(600)
   assert.equal(requests,4)
