@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.19 · Windows x64
+# Smart Deck 1.5.0-beta.20 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Desempenho na beta 20
+
+Em Otimização, escolha Equilibrado (30 FPS na grade), Economia (20 FPS) ou Original. As duas primeiras opções limitam callbacks de animação JavaScript nas telas ocultas a 15 FPS. Interações locais recebem prioridade por 1,5 segundo. Uma conta em foco individual usa o ritmo original. Se algum efeito, movimento ou controle do jogo ficar lento, selecione Original. Os limites não alteram os intervalos configurados de captura e Hunt.
 
 ## Prey e shiny na beta 19
 

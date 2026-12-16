@@ -10,6 +10,59 @@
 if(document.getElementById('psb08'))return;
 const host=document.createElement('div');host.id='psb08';host.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;display:none!important';document.documentElement.append(host);const r=host.attachShadow({mode:'open'});
 r.innerHTML=`<style>*{box-sizing:border-box}section{width:min(320px,calc(100vw - 24px));max-height:85vh;overflow:auto;background:#101521;color:#eee;border:1px solid #9270ff;border-radius:12px;padding:14px;font:12px Arial;box-shadow:0 8px 30px #0009}header,label,nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}button{background:#7353c9;color:white;border:0;border-radius:6px;padding:9px;cursor:pointer}input[type=number]{width:65px;background:#20293a;color:white;border:1px solid #46516b;padding:5px}article{background:#1b2333;padding:10px;border-radius:8px;margin:8px 0}pre{white-space:pre-wrap;max-height:120px;overflow:auto;background:#090d16;color:#a1d9b4;padding:8px}small{color:#aab4ca}[hidden]{display:none!important}</style><section><header><b>SMART DECK v1.5</b><button id="min">−</button></header><main id="body"><article id="status">PAUSADO</article><nav><button id="ct">CAPTURA</button><button id="ht">HUNT</button><button id="mt">MARKET</button></nav><div id="cap"><label>Auto Capture <input id="capture" type="checkbox" checked></label><label>Fila rápida<input id="wave" type="checkbox" checked></label><label>Intervalo (s)<input id="cd" type="number" value="0.6" min="0.5" step="0.1"></label><label>Tentativas por alvo<input id="cl" type="number" value="1" min="1"></label><label>Pausar captura ao shiny<input id="sh" type="checkbox" checked></label><label>Pausar captura se Beast diminuir<input id="be" type="checkbox" checked></label><input id="exclusive" type="checkbox"><article id="targets"></article><article id="stock"></article><div id="counts"></div></div><div id="hunt" hidden><label>Auto Hunt<input id="auto" type="checkbox"></label><label>Recalcular (s)<input id="interval" type="number" value="60" min="60"></label><label>Ganho mínimo (%)<input id="gain" type="number" value="0" min="0"></label><label>Intervalo de viagem (s)<input id="retry" type="number" value="5" min="3"></label><label>Máximo de cliques<input id="max" type="number" value="24" min="1"></label><article id="current"></article><article id="best">Melhor hunt: ---</article><div id="travel"></div><button id="scan">ANALISAR AGORA</button></div><div id="market" hidden>Regras em Configurações.</div><nav><button id="start" style="background:#238653">ATIVAR</button><button id="stop" style="background:#a33e4e">PAUSAR</button></nav><pre id="log"></pre></main></section>`;
+// Pace animation callbacks only. Game timers and the catch queue keep their own clocks.
+function installDeckFrames(host){
+  const request=window.requestAnimationFrame,cancel=window.cancelAnimationFrame
+  const queue=new Map()
+  let id=-1,pending=false,period=0,due=0,interactiveUntil=0
+  function schedule(){
+    if(!pending&&queue.size){
+      pending=true
+      request.call(window,flush)
+    }
+  }
+  function flush(time){
+    pending=false
+    if(!queue.size)return
+    if(period&&time>=interactiveUntil&&time+1<due){schedule();return}
+    due=time<interactiveUntil?0:Math.max(time,due)+period
+    const batch=Array.from(queue.keys())
+    for(const key of batch){
+      const fn=queue.get(key)
+      if(!fn)continue
+      queue.delete(key)
+      try{fn.call(window,time)}catch(error){window.reportError(error)}
+    }
+    schedule()
+  }
+  function paced(fn){
+    if(!period||typeof fn!=='function')return request.call(window,fn)
+    const key=id--
+    queue.set(key,fn)
+    schedule()
+    return key
+  }
+  function remove(key){
+    if(!queue.delete(key))cancel.call(window,key)
+  }
+  const prioritize=()=>{interactiveUntil=performance.now()+1500;due=0}
+  for(const event of ['pointermove','pointerdown','wheel','keydown'])
+    window.addEventListener(event,prioritize,{passive:true,capture:true})
+  host.setDeckRate=fps=>{
+    if(![0,15,20,30].includes(fps))return
+    period=fps?1000/fps:0
+    due=0
+    if(fps&&window.requestAnimationFrame===request){
+      window.requestAnimationFrame=paced
+      window.cancelAnimationFrame=remove
+    }else if(!fps&&window.requestAnimationFrame===paced){
+      window.requestAnimationFrame=request
+      if(!queue.size)window.cancelAnimationFrame=cancel
+    }
+    host.dataset.frameRate=String(fps)
+  }
+}
+installDeckFrames(host)
 const $=id=>r.getElementById(id), norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(), sleep=ms=>new Promise(a=>setTimeout(a,ms));
 let active=false,busy=false,gen=0,next=0,last=0,throws=0,shinies=0,changes=0,wasShiny=false,beast=null;const attempts=new Map();
 const num=(id,min,max,def)=>{const raw=$(id).value;const n=Number(raw);return Math.max(min,Math.min(max,raw!==''&&Number.isFinite(n)?n:def))};
@@ -33,15 +86,24 @@ function measure(){
   const update=xpWindow(Date.now())
   meter={node,hunt,update,owner}
   if(!node||!hunt)return
-  const read=nodes=>Array.from(nodes,n=>battleRewards(n.textContent||'')).flat()
+  const cache=new WeakMap()
+  const read=nodes=>Array.from(nodes,n=>{
+    if(cache.has(n))return cache.get(n)
+    const values=battleRewards(n.textContent||'')
+    cache.set(n,values)
+    return values
+  }).flat()
   const seen=new WeakSet(node.childNodes)
   let previous=read(node.childNodes)
   observer=new MutationObserver(records=>{
     if(current()!==hunt||meter.update!==update)return
+    if(records.some(r=>r.target!==node)){
+      for(const child of node.childNodes)cache.delete(child)
+    }
     const redraw=records.some(r=>r.target!==node||r.removedNodes.length)
     const added=records.flatMap(r=>Array.from(r.addedNodes))
     const inserted=[...new Set(added.filter(n=>!seen.has(n)))]
-    for(const n of inserted)seen.add(n)
+    for(const n of added){seen.add(n);cache.delete(n)}
     const next=redraw?read(node.childNodes):read(inserted)
     // A burst may rotate every row before the observer runs. Individual
     // insertions alongside retained siblings are distinct even at equal XP.
@@ -400,7 +462,7 @@ function throwProtected(button){
   }
 }
 let blockedBall=false
-function captureTick(){const chips=[...document.querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));$('stock').textContent=stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível';const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
+function captureTick(){const chips=[...(document.getElementById('auto-ball-opts')||document).querySelectorAll('button.auto-chip[title]')].filter(b=>/Ball —/.test(b.title)&&visible(b));const stock=chips.map(b=>({name:b.title.split(' —')[0],q:b.querySelector('.q')?.textContent.trim()||'?'}));$('stock').textContent=stock.map(b=>b.name+': '+b.q).join(' | ')||'Estoque indisponível';const raw=stock.find(b=>b.name==='Beast Ball')?.q;const n=raw&&/^\d[\d.,]*$/.test(raw)?Number(raw.replace(/\D/g,'')):null;if(n!==null){if(catching()&&$('be').checked&&beast!==null&&n<beast){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('beast');log('Beast diminuiu; captura pausada')}beast=n}const modal=document.getElementById('shiny-anuncio'),show=visible(modal)&&!modal.classList.contains('hidden');if(show&&!wasShiny){shinies++;if($('sh').checked){$('capture').checked=false;$('capture').dispatchEvent(new Event('change'));setReason('shiny')}log('Anúncio shiny detectado')}wasShiny=show;const all=[...document.querySelectorAll('#caidos-lista button.caido[data-slot]')]
 const live=new Set(all.map(t=>t.dataset.slot))
 for(const k of attempts.keys())if(!live.has(k))attempts.delete(k)
 const targets=all.filter(b=>visible(b)&&!b.disabled&&b.getAttribute('aria-disabled')!=='true')
@@ -515,5 +577,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 19 carregado')
+log('Smart Deck 1.5 beta 20 carregado')
 })();

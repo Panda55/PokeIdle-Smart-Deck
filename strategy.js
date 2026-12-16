@@ -87,23 +87,23 @@ function rewardDelta(before,after){
 
 function xpWindow(start){
   const buckets=new Map()
-  let last=start
+  let last=start,t=0,p=0,count=0
   return function update(now,pairs=[]){
-    if(now<last||now-last>15000){start=now;buckets.clear();pairs=[]}
+    if(now<last||now-last>15000){start=now;buckets.clear();t=p=count=0;pairs=[]}
     last=now
     const second=Math.floor(now/1000)
     const first=Math.max(start,now-300000)
     for(const key of buckets.keys()){
       if(key>=second-299)break
+      const old=buckets.get(key)
+      t-=old[0];p-=old[1];count-=old[2]
       buckets.delete(key)
     }
     if(pairs.length){
       const b=buckets.get(second)||[0,0,0]
-      for(const [trainer,pokemon] of pairs){b[0]+=trainer;b[1]+=pokemon;b[2]++}
+      for(const [trainer,pokemon] of pairs){b[0]+=trainer;b[1]+=pokemon;b[2]++;t+=trainer;p+=pokemon;count++}
       buckets.set(second,b)
     }
-    let t=0,p=0,count=0
-    for(const b of buckets.values()){t+=b[0];p+=b[1];count+=b[2]}
     const elapsed=now-first,progress={seconds:Math.floor(elapsed/1000),count}
     if(elapsed<60000||count<3)return progress
     const hourly=n=>Math.round(n*3600000/elapsed)
