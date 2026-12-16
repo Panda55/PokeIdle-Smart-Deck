@@ -25,7 +25,8 @@ function installDeckFrames(host){
     pending=false
     if(!queue.size)return
     if(period&&time>=interactiveUntil&&time+1<due){schedule();return}
-    due=time<interactiveUntil?0:Math.max(time,due)+period
+    // Carry fractional timing across refreshes. Rebase after stalls without a burst.
+    due=time<interactiveUntil?0:(!due||time-due>=period?time:due)+period
     const batch=Array.from(queue.keys())
     for(const key of batch){
       const fn=queue.get(key)
@@ -33,6 +34,7 @@ function installDeckFrames(host){
       queue.delete(key)
       try{fn.call(window,time)}catch(error){window.reportError(error)}
     }
+    restoreCancel()
     schedule()
   }
   function paced(fn){
@@ -42,14 +44,19 @@ function installDeckFrames(host){
     schedule()
     return key
   }
+  function restoreCancel(){
+    if(!period&&!queue.size&&window.cancelAnimationFrame===remove)window.cancelAnimationFrame=cancel
+  }
   function remove(key){
     if(!queue.delete(key))cancel.call(window,key)
+    restoreCancel()
   }
-  const prioritize=()=>{interactiveUntil=performance.now()+1500;due=0}
+  const prioritize=()=>{if(period===1000/15)return;interactiveUntil=performance.now()+1500;due=0}
   for(const event of ['pointermove','pointerdown','wheel','keydown'])
     window.addEventListener(event,prioritize,{passive:true,capture:true})
   host.setDeckRate=fps=>{
     if(![0,15,20,30].includes(fps))return
+    if(fps===15)interactiveUntil=0
     period=fps?1000/fps:0
     due=0
     if(fps&&window.requestAnimationFrame===request){
@@ -57,7 +64,7 @@ function installDeckFrames(host){
       window.cancelAnimationFrame=remove
     }else if(!fps&&window.requestAnimationFrame===paced){
       window.requestAnimationFrame=request
-      if(!queue.size)window.cancelAnimationFrame=cancel
+      restoreCancel()
     }
     host.dataset.frameRate=String(fps)
   }
@@ -583,5 +590,5 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 21 carregado')
+log('Smart Deck 1.5 beta 22 carregado')
 })();

@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.21 · Windows x64
+# Smart Deck 1.5.0-beta.22 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Desempenho na beta 22
+
+A grade compensa a diferença entre a frequência do monitor e a taxa escolhida. Ao trocar de foco, as contas limitadas a 15 FPS deixam de receber prioridade de interação. O modo Original volta a usar as funções nativas após esvaziar a fila de animações.
 
 ## Estatísticas na beta 21
 

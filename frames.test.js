@@ -1,0 +1,59 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const vm=require('node:vm'),fs=require('node:fs')
+const source=fs.readFileSync('bot.js','utf8')
+const start=source.indexOf('function installDeckFrames(')
+const end=source.indexOf('\ninstallDeckFrames(host)',start)
+function account(){
+  let time=0,id=0,count=0
+  const callbacks=new Map(),events={},host={dataset:{}}
+  const window={
+    addEventListener:(key,fn)=>events[key]=fn,
+    requestAnimationFrame(fn){callbacks.set(++id,fn);return id},
+    cancelAnimationFrame(key){callbacks.delete(key)}
+  }
+  const nativeCancel=window.cancelAnimationFrame
+  vm.runInNewContext(source.slice(start,end)+'\ninstallDeckFrames(host)',{window,host,performance:{now:()=>time}})
+  function advance(ms,hz=60){
+    const before=count,origin=time
+    for(let frame=1;frame<=Math.round(ms*hz/1000);frame++){
+      time=origin+frame*1000/hz
+      for(const [key,fn] of [...callbacks])if(callbacks.delete(key))fn(time)
+    }
+    return count-before
+  }
+  function animate(){count++;window.requestAnimationFrame(animate)}
+  window.requestAnimationFrame(animate)
+  return {window,nativeCancel,advance,events,rate:host.setDeckRate,sleep:()=>{time+=60000}}
+}
+test('grid pacing stays near target on 60, 75 and 144 Hz displays',()=>{
+  for(const hz of [60,75,144])for(const fps of [30,20,15]){
+    const a=account()
+    a.rate(fps)
+    const actual=a.advance(4000,hz)
+    assert.ok(Math.abs(actual-fps*4)<=2,JSON.stringify({hz,fps,actual}))
+  }
+})
+test('four accounts switch focus, resume and cancel queued work independently',()=>{
+  const group=Array.from({length:4},account)
+  for(let cycle=0;cycle<20;cycle++){
+    group.forEach((a,i)=>{
+      a.rate(30)
+      a.advance(1000)
+      a.events.pointermove()
+      a.rate(i===cycle%4?0:15)
+      const frames=a.advance(1000)
+      assert.ok(Math.abs(frames-(i===cycle%4?60:15))<=1,String(frames))
+      a.sleep()
+      a.rate(20)
+      assert.ok(Math.abs(a.advance(1000)-20)<=1)
+      let ran=false
+      const key=a.window.requestAnimationFrame(()=>{ran=true})
+      a.rate(0)
+      a.window.cancelAnimationFrame(key)
+      a.advance(100)
+      assert.equal(ran,false)
+      assert.equal(a.window.cancelAnimationFrame,a.nativeCancel)
+    })
+  }
+})
