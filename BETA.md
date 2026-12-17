@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.24 · Windows x64
+# Smart Deck 1.5.0-beta.25 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Modo noturno na beta 25
+
+Escolha Noturno em Otimização para limitar as animações a 10 FPS na grade, 30 em foco e 5 nas telas ocultas. A interação pode elevar a taxa temporariamente. Volte ao modo anterior se notar atrasos. A retomada reaplica os limites e o Deck recupera o painel removido sem duplicar temporizadores.
 
 ## Desempenho na beta 24
 

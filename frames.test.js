@@ -27,7 +27,7 @@ function account(){
   return {window,nativeCancel,advance,events,rate:host.setDeckRate,sleep:()=>{time+=60000}}
 }
 test('grid pacing stays near target on 60, 75 and 144 Hz displays',()=>{
-  for(const hz of [60,75,144])for(const fps of [30,20,15]){
+  for(const hz of [60,75,144])for(const fps of [30,20,15,10,5]){
     const a=account()
     a.rate(fps)
     const actual=a.advance(4000,hz)
@@ -56,4 +56,26 @@ test('four accounts switch focus, resume and cancel queued work independently',(
       assert.equal(a.window.cancelAnimationFrame,a.nativeCancel)
     })
   }
+})
+test('night mode limits hidden accounts despite pointer activity and resumes without backlog',()=>{
+  const a=account()
+  a.rate(10)
+  a.advance(1000)
+  a.events.pointermove()
+  a.rate(5)
+  a.events.pointermove()
+  assert.equal(a.advance(2000),10)
+  a.sleep()
+  assert.equal(a.advance(2000),10)
+  a.rate(30)
+  assert.equal(a.advance(1000),30)
+})
+test('reattach a detached controller without starting a second timer',()=>{
+  class HTMLElement {}
+  const host=new HTMLElement()
+  const document={getElementById:()=>null,documentElement:{append(el){assert.equal(el,host);el.isConnected=true}}}
+  host.ownerDocument=document
+  const window={[Symbol.for('smartdeck.controller.v1')]:host}
+  vm.runInNewContext(source,{window,document,HTMLElement})
+  assert.equal(host.isConnected,true)
 })

@@ -8,6 +8,13 @@
 // ==/UserScript==
 (()=>{'use strict';
 if(document.getElementById('psb08'))return;
+// Reattach the running controller if the game rebuilt the page in place.
+const deckHostKey=Symbol.for('smartdeck.controller.v1')
+const existing=window[deckHostKey]
+if(existing instanceof HTMLElement&&existing.ownerDocument===document&&!existing.isConnected){
+  document.documentElement.append(existing)
+  return
+}
 const host=document.createElement('div');host.id='psb08';host.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483647;display:none!important';document.documentElement.append(host);const r=host.attachShadow({mode:'open'});
 r.innerHTML=`<style>*{box-sizing:border-box}section{width:min(320px,calc(100vw - 24px));max-height:85vh;overflow:auto;background:#101521;color:#eee;border:1px solid #9270ff;border-radius:12px;padding:14px;font:12px Arial;box-shadow:0 8px 30px #0009}header,label,nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}button{background:#7353c9;color:white;border:0;border-radius:6px;padding:9px;cursor:pointer}input[type=number]{width:65px;background:#20293a;color:white;border:1px solid #46516b;padding:5px}article{background:#1b2333;padding:10px;border-radius:8px;margin:8px 0}pre{white-space:pre-wrap;max-height:120px;overflow:auto;background:#090d16;color:#a1d9b4;padding:8px}small{color:#aab4ca}[hidden]{display:none!important}</style><section><header><b>SMART DECK v1.5</b><button id="min">−</button></header><main id="body"><article id="status">PAUSADO</article><nav><button id="ct">CAPTURA</button><button id="ht">HUNT</button><button id="mt">MARKET</button></nav><div id="cap"><label>Auto Capture <input id="capture" type="checkbox" checked></label><label>Fila rápida<input id="wave" type="checkbox" checked></label><label>Intervalo (s)<input id="cd" type="number" value="0.6" min="0.5" step="0.1"></label><label>Tentativas por alvo<input id="cl" type="number" value="1" min="1"></label><label>Pausar captura ao shiny<input id="sh" type="checkbox" checked></label><label>Pausar captura se Beast diminuir<input id="be" type="checkbox" checked></label><input id="exclusive" type="checkbox"><article id="targets"></article><article id="stock"></article><div id="counts"></div></div><div id="hunt" hidden><label>Auto Hunt<input id="auto" type="checkbox"></label><label>Recalcular (s)<input id="interval" type="number" value="60" min="60"></label><label>Ganho mínimo (%)<input id="gain" type="number" value="0" min="0"></label><label>Intervalo de viagem (s)<input id="retry" type="number" value="5" min="3"></label><label>Máximo de cliques<input id="max" type="number" value="24" min="1"></label><article id="current"></article><article id="best">Melhor hunt: ---</article><div id="travel"></div><button id="scan">ANALISAR AGORA</button></div><div id="market" hidden>Regras em Configurações.</div><nav><button id="start" style="background:#238653">ATIVAR</button><button id="stop" style="background:#a33e4e">PAUSAR</button></nav><pre id="log"></pre></main></section>`;
 // Pace animation callbacks only. Game timers and the catch queue keep their own clocks.
@@ -51,12 +58,12 @@ function installDeckFrames(host){
     if(!queue.delete(key))cancel.call(window,key)
     restoreCancel()
   }
-  const prioritize=()=>{if(period===1000/15)return;interactiveUntil=performance.now()+1500;due=0}
+  const prioritize=()=>{if(period===1000/15||period===1000/5)return;interactiveUntil=performance.now()+1500;due=0}
   for(const event of ['pointermove','pointerdown','wheel','keydown'])
     window.addEventListener(event,prioritize,{passive:true,capture:true})
   host.setDeckRate=fps=>{
-    if(![0,15,20,30].includes(fps))return
-    if(fps===15)interactiveUntil=0
+    if(![0,5,10,15,20,30].includes(fps))return
+    if(fps===15||fps===5)interactiveUntil=0
     period=fps?1000/fps:0
     due=0
     if(fps&&window.requestAnimationFrame===request){
@@ -594,5 +601,6 @@ function tick(){
 }
 tick()
 setInterval(tick,1250)
-log('Smart Deck 1.5 beta 24 carregado')
+window[deckHostKey]=host
+log('Smart Deck 1.5 beta 25 carregado')
 })();

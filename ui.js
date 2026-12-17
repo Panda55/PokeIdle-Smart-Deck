@@ -192,8 +192,8 @@ planPanel.innerHTML=`
 <input id="limit" type="number" min="1" placeholder="Limite">
 <button id="preview">Testar sem gastar</button><button id="arm">Ativar Auto Prey</button><button id="cancel">Cancelar regra</button></div>
 <output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Desempenho e divisórias</summary>
-<label>Renderização <select id="perfMode"><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="original">Original do jogo</option></select></label>
-<p>Na grade, a conta em uso ganha prioridade por 1,5 s após cada interação. Em foco individual a tela volta ao ritmo original. As demais ficam limitadas a 15 FPS. Os limites se aplicam às animações JavaScript e podem variar conforme o PC.</p><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p></details>`
+<label>Renderização <select id="perfMode"><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="night">Noturno · 10 FPS</option><option value="original">Original do jogo</option></select></label>
+<p>Na grade, a conta em uso ganha prioridade por 1,5 s após cada interação. No modo Noturno, a grade usa 10 FPS, o foco individual usa 30 e as telas ocultas usam 5. Equilibrado e Economia usam o ritmo original em foco e 15 FPS nas telas ocultas. Se o jogo atrasar, selecione Original do jogo. Os limites se aplicam às animações JavaScript e podem variar conforme o PC.</p><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p></details>`
 $('settings').append(planPanel)
 $('perfMode').onchange=()=>{visualPrefs.performance=$('perfMode').value;saveVisual()}
 syncVisual()

@@ -36,14 +36,14 @@ const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
 const ids=['capture','cd','cl','sh','be','exclusive','wave','auto','interval','gain','retry','max'];
 const limits={cd:[0.5,60],cl:[1,10],interval:[60,3600],gain:[0,100],retry:[3,60],max:[1,24]};
-function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {performance:['original','eco'].includes(x?.performance)?x.performance:'balanced',splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
+function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {performance:['original','eco','night'].includes(x?.performance)?x.performance:'balanced',splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
 const rateCache=new WeakMap()
 function syncRate(v,i){
   const wc=v.webContents
   if(wc.isDestroyed()||!trusted(wc.getURL())||wc.isLoadingMainFrame())return
   const mode=prefs.visual.performance||'balanced'
   const hidden=page!=='game'||(focus>=0&&focus!==i)||win.isMinimized()||!win.isVisible()
-  const fps=mode==='original'?0:hidden?15:focus>=0?0:mode==='eco'?20:30
+  const fps=mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:hidden?15:focus>=0?0:mode==='eco'?20:30
   if(rateCache.get(wc)===fps)return
   rateCache.set(wc,fps)
   wc.executeJavaScript("(()=>{const h=document.getElementById('psb08');if(!h?.setDeckRate)return false;h.setDeckRate("+fps+");return true})()")
@@ -166,6 +166,10 @@ function installBackground(){
       if(quitting)return
       if(membership)void membership.poll(true)
       applyBackground()
+      views.forEach((view,i)=>{
+        rateCache.delete(view.webContents)
+        syncRate(view,i)
+      })
       redraw()
       health.forEach((h,i)=>{h.fail=0;void watch(i)})
     },3000)
@@ -319,7 +323,12 @@ async function watch(i){
   try{
     const x=await checkPage(wc)
     if(generation!==h.generation||quitting)return
-    if(!x.beat&&x.game)void inject(wc)
+    if(!x.beat&&x.game){
+      await inject(wc)
+      if(generation!==h.generation||quitting)return
+      rateCache.delete(wc)
+    }
+    syncRate(views[i],i)
     h.state=assess(h,x,Date.now())
     h.last=x.beat
     h.fail=0
