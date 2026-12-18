@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Pausar se o estoque de Beast diminuir'],['exclusive','Beast só em shiny · 1 tentativa, depois bola normal'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}l.append(e);$(i<7?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}
+const $=id=>document.getElementById(id);let page='game',seq=0;const fields=[['capture','Auto Catch ao abrir'],['wave','Fila rápida · Spawn'],['cd','Intervalo normal (s)',0.5,60],['cl','Tentativas por alvo',1,10],['sh','Pausar ao shiny'],['be','Pausar se o estoque de Beast diminuir'],['exclusive','Regra antiga desativada'],['auto','Auto Hunt'],['interval','Recalcular (s)',60,3600],['gain','Ganho mínimo (%)',0,100],['retry','Cooldown (s)',3,60],['max','Máximo de cliques',1,24]];const msg=s=>$('message').textContent=s;const idx=()=>Number($('account').value);function button(t,f){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>Promise.resolve().then(f).catch(e=>msg(e.message));return b}for(const [i,[id,label,min,max]] of fields.entries()){const l=document.createElement('label');l.className='field';l.textContent=label;const e=document.createElement('input');e.id=id;e.type=min===undefined?'checkbox':'number';if(min!==undefined){if(id==='cd')e.step='0.1';e.min=min;e.max=max;e.required=true}if(id==='exclusive')l.hidden=true;l.append(e);$(i<7?'captureFields':'huntFields').append(l)}function values(){return Object.fromEntries(fields.map(([id])=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]))}async function read(){const n=++seq,i=idx();$('form').hidden=true;$('actions').hidden=true;try{const r=await deck.command(i,'read');if(n!==seq)return;for(const [id,v] of Object.entries(r.settings)){if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}$('status').textContent=[r.status,r.current,r.best,r.counts].join('\n');$('log').textContent=r.log;$('form').hidden=false;$('actions').hidden=false;msg('Configurações da conta '+(i+1))}catch(e){if(n===seq)msg(e.message)}}
 let compact=localStorage.getItem('deck.compact')==='1',destination='game'
 function paintRail(){
   document.body.classList.toggle('compact',compact)
@@ -149,7 +149,7 @@ async function refreshFarm(){if(page!=='settings'||destination==='opt'||farmRead
     const rows=destination==='stats'?await Promise.all([0,1,2,3].map(n=>deck.farmSnapshot(n).catch(()=>null))):null
     if(rows&&destination==='stats')showFarmOverview(rows)
     const x=rows?rows[i]:await deck.farmSnapshot(i)
-    if(i!==idx()||page!=='settings')return;$('huntNote').textContent=x?.recommendation||'';farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Tentativas em shiny: '+x.shinyClicks+' · com Beast: '+x.beastClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
+    if(i!==idx()||page!=='settings')return;$('huntNote').textContent=x?.recommendation||'';farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Tentativas com Beast: '+x.beastClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
 setInterval(refreshFarm,3000);$('account').addEventListener('change',()=>{farmText.textContent='Aguardando dados da conta';refreshFarm()});
 
 const planPanel=document.createElement('article')
@@ -178,13 +178,25 @@ planPanel.innerHTML=`
 <textarea id="routes" rows="5" placeholder="kanto;Charmander;20;300000;0,04;0&#10;outland;Ancient Dragonair;150;250000;0,03;2"></textarea>
 <button id="savePlan">Salvar rotas nesta conta</button>
 </details><output id="planMsg"></output>
-</details><details open><summary>Shiny · chance de pelo menos um encontro</summary>
-<div class="bar"><label>1 em <input id="den" type="number" min="1"></label><label>Tentativas <input value="100" id="tries" type="number" min="0"></label></div>
+</details><details open><summary>Shiny Tracker</summary>
+<p>Abra os números da sessão no jogo para ler os shinies da conta. Os cliques do Deck desde o carregamento podem incluir tentativas rejeitadas ou espécies sem shiny.</p>
+<button id="readTracker">Atualizar conta</button><p id="sessionData"></p>
+<h3>Simular lançamentos elegíveis</h3>
+<div class="bar"><label>1 em <input id="den" value="24000" type="number" min="1"></label><label>Tentativas <input value="100" id="tries" type="number" min="0"></label></div>
 <div class="bar"><button id="dexRead">Ler Pokédex aberta</button><select id="dexBalls" aria-label="Bola da Pokédex"><option value="">Bola manual</option></select>
 <label>Captura (%) <input type="number" min="0" max="100" id="catchPct" step="any" placeholder="%"></label>
 <label><input type="checkbox" id="lure"> Isca ×2</label></div>
 <output id="dexInfo"></output><p>Encontrar ao menos um shiny · <output id="chance"></output></p><output id="joint"></output>
-<p>Estimativa para encontros independentes com taxa constante, sem garantia de captura. Use a taxa base sem isca. A garantia especial por tempo de isca não entra no cálculo. Ative a opção Beast em Captura e Hunt. O uso exige marcação shiny no próprio alvo e uma bola normal disponível. Anúncios gerais não autorizam o uso. Desmarque a Beast no Auto Catch do próprio jogo, que funciona separadamente.</p>
+<label>Lançamentos elegíveis/h <input id="pace" type="number" min="1" placeholder="Opcional"></label>
+<p id="timing"></p><div id="compareBalls"></div>
+<p>Sorteios independentes com taxa fixa. Use a taxa sem isca ao marcar ×2. A simulação não prevê o próximo lançamento. A ficha pode incluir bônus.</p>
+<h3>Beast por espécie · opcional</h3>
+<p>Pode gastar Beast em Pokémon comuns. O sorteio ocorre no lançamento. Uma tentativa por alvo reconhecido, com retorno à bola normal. A regra termina em 1 h, ao pausar tudo ou recarregar. A proteção de estoque pode interromper a captura. Desative a Beast no Auto Catch do jogo, que é separado.</p>
+<div class="bar"><label>Espécie <input id="speciesRule" maxlength="60" placeholder="Nome exato"></label>
+<label>Máximo em 1 h <input id="rareLimit" type="number" min="1" max="100" value="1"></label>
+<label>Reserva mínima <input id="reserve" type="number" min="1" value="10"></label></div>
+<div class="bar"><button id="armRare">Autorizar Beast nesta conta</button><button id="stopRare">Cancelar regra Beast</button></div>
+<p id="rareState" role="status"></p>
 </details><details open><summary id="marketHeading">Prey e Mercado</summary>
 <p id="ruleGuide">Abra a tela correspondente no jogo. A regra funciona sem ativar o Auto Hunt. Por até 5 minutos, caça e captura ficam suspensas. Auto Prey confirma gastos reais em Coins apenas para o bônus da primeira cartela. Faça o giro grátis e escolha o Pokémon no jogo. Teste o orçamento antes de ativar. O preço dobra a cada giro. O Mercado não busca ofertas. Confirma uma única ordem de 1 unidade já preparada no jogo, se os dados estiverem completos.</p>
 <div class="bar"><select id="rule"><option value="prey">Prey · orçamento em Coins</option><option value="buy">Compra · máximo em gemas</option><option value="sell">Venda · mínimo em gemas</option></select>
@@ -237,6 +249,7 @@ function showSection(selected){
   })
   planPanel.hidden=selected===0||selected===5
   if(!planPanel.hidden)planPanel.children[selected-1].open=true
+  if(selected===2){calculateShiny();readTracker()}
   if(selected===3)refreshRule()
 }
 groups.forEach(([name],i)=>sections.append(button(name,()=>showSection(i))))
@@ -295,8 +308,34 @@ $('savePlan').onclick=async()=>{
     if(i===idx())$('planMsg').textContent=count===1?'1 rota salva':count+' rotas salvas'
   }catch(e){if(i===idx())$('planMsg').textContent=e.message}
 }
-function calculateShiny(){
+let trackerSeq=0
+async function readTracker(action='tracker'){
+  const i=idx(),seq=++trackerSeq
   try{
+    const x=await deck.strategy(i,action,{item:$('speciesRule').value.trim(),limit:$('rareLimit').valueAsNumber,reserve:$('reserve').valueAsNumber})
+    if(i!==idx()||seq!==trackerSeq)return
+    $('sessionData').textContent=prefs.names[i]+' · '+(x.session?'Vistos: '+x.session.seen+' · Capturados: '+x.session.caught:'Contadores do jogo indisponíveis')+
+      ' · Deck: '+x.clicks+' cliques · '+(x.rate===null?'Medindo ritmo':x.rate+' cliques/h')+' · Beast: '+x.rare
+    $('rareState').textContent=x.plan&&x.plan.left?'Regra ativa para '+x.plan.species+' · Restam '+x.plan.left+' · Reserva '+x.plan.reserve+' · Até '+new Date(x.plan.until).toLocaleTimeString('pt-BR'):'Regra Beast inativa'
+  }catch(e){if(seq===trackerSeq){$('rareState').textContent=e.message;$('sessionData').textContent=''}}
+}
+$('readTracker').onclick=()=>readTracker()
+$('armRare').onclick=()=>readTracker('beastPlan')
+$('stopRare').onclick=()=>readTracker('beastOff')
+$('pace').oninput=calculateShiny
+function calculateShiny(){
+  $('timing').textContent=''
+  $('compareBalls').replaceChildren()
+  $('joint').textContent=''
+  try{
+    const rate=$('pace').valueAsNumber
+    const forecast=pct=>shinyForecast($('den').valueAsNumber,$('tries').valueAsNumber,pct,$('lure').checked)
+    const options=Array.from($('dexBalls').options).slice(1).map(o=>({name:o.textContent,p:forecast(Number(o.value))}))
+    for(const row of options.sort((a,b)=>b.p.caught-a.p.caught)){
+      const line=document.createElement('div')
+      line.textContent=row.name+' · chance acumulada de captura shiny '+(100*row.p.caught).toFixed(4)+'%'
+      $('compareBalls').append(line)
+    }
     if($('catchPct').value===''){
       const p=shinyForecast($('den').valueAsNumber,$('tries').valueAsNumber,0,$('lure').checked)
       $('chance').textContent=p.seen.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:6})
@@ -308,7 +347,8 @@ function calculateShiny(){
     const count=n=>n==null?'inalcançável':n.toLocaleString('pt-BR')
     $('chance').textContent=pct(p.seen)
     $('joint').textContent='Capturar ao menos um shiny · '+pct(p.caught)+' | Média esperada · '+p.expected.toLocaleString('pt-BR',{maximumFractionDigits:4})+
-      ' | Tentativas para 50% · '+count(p.median)+' | Para 90% · '+count(p.p90)
+      ' | Tentativas para 50% · '+count(p.median)+' | Para 90% · '+count(p.p90)+' | Para 99% · '+count(p.p99)
+    if(rate>0&&p.median)$('timing').textContent='Tempo estimado para 50%, 90% e 99% de captura · '+[p.median,p.p90,p.p99].map(n=>(n/rate).toLocaleString('pt-BR',{maximumFractionDigits:2})+' h').join(' / ')
   }catch(e){$('chance').textContent=e.message;$('joint').textContent=''}
 }
 for(const id of ['den','tries','catchPct','lure'])$(id).oninput=calculateShiny
@@ -317,7 +357,7 @@ $('dexRead').onclick=async()=>{
   try{
     const data=await deck.strategy(i,'dexOdds')
     if(i!==idx())return
-    $('den').value=data.den
+    $('lure').checked=false;$('den').value=data.den
     $('catchPct').value=''
     $('dexBalls').replaceChildren(new Option('Bola manual',''))
     for(const b of data.balls)$('dexBalls').add(new Option(b.name,String(b.pct)))
@@ -331,6 +371,12 @@ $('account').addEventListener('change',()=>{
   $('dexBalls').replaceChildren(new Option('Bola manual',''))
   for(const id of ['den','catchPct','chance','joint','dexInfo']){if($(id).tagName==='INPUT')$(id).value='';else $(id).textContent=''}
   $('lure').checked=false
+  $('den').value='24000'
+  $('speciesRule').value=$('pace').value=''
+  $('rareLimit').value='1';$('reserve').value='10'
+  $('rareState').textContent=$('sessionData').textContent=''
+  calculateShiny()
+  if(sections.children[2].getAttribute('aria-pressed')==='true')readTracker()
 })
 let previewSeq=0
 function resetPreview(){
@@ -418,7 +464,7 @@ async function dashboard(){
       const x=await deck.farmSnapshot(i).catch(()=>null)
       state.textContent=x?captureStates[x.reason]||'Aguardando dados':'Aguardando o jogo'
       state.dataset.live=String(!!x?.captureOn)
-      node.textContent=x?[x.hunt||'Sem hunt',rateSummary(x),'Último clique: '+(x.lastThrow?new Date(x.lastThrow).toLocaleTimeString('pt-BR'):'nenhum nesta sessão')+' · Alvos: '+(x.targets||0),x.captureClicks+' tentativas · '+x.shinyClicks+' em shiny · '+x.beastClicks+' com Beast',x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):''
+      node.textContent=x?[x.hunt||'Sem hunt',rateSummary(x),'Último clique: '+(x.lastThrow?new Date(x.lastThrow).toLocaleTimeString('pt-BR'):'nenhum nesta sessão')+' · Alvos: '+(x.targets||0),x.captureClicks+' tentativas · '+x.beastClicks+' com Beast',x.shinyAnnouncements+' anúncios shiny · '+x.confirmedTrips+' viagens'].join('\n'):''
       const toggle=$('catch'+i)
       toggle.disabled=!x||['rule','travel'].includes(x.reason)
       toggle.textContent=x?.captureOn?'Pausar Auto Catch':'Retomar Auto Catch'
@@ -557,4 +603,5 @@ deck.edition().then(edition=>{
   $('rule').onchange()
   for(const name of ['arm','cancel','ruleState'])$(name).hidden=true
 })
+
 

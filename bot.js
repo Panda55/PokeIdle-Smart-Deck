@@ -174,7 +174,37 @@ function ruleStatus(){
 }
 let quick=false
 const hunting=()=>quick||(active&&$('auto').checked)
+const trackerStart=Date.now()
+let beastPlan=null
+function sessionShiny(){
+  for(const attr of ['data-k','data-u']){
+    const read=key=>{
+      const matches=[...document.querySelectorAll('['+attr+'="'+key+'"]')].filter(visible)
+      if(matches.length!==1)return null
+      const raw=matches[0].textContent.trim()
+      return /^(?:[0-9]+|[0-9]{1,3}(?:[.,][0-9]{3})+)$/.test(raw)?Number(raw.replace(/[.,]/g,'')):null
+    }
+    const seen=read('shiniesVistos'),caught=read('shinies')
+    if(Number.isSafeInteger(seen)&&Number.isSafeInteger(caught)&&seen>=caught)return {seen,caught}
+  }
+  return null
+}
+function tracker(){
+  const elapsed=Date.now()-trackerStart
+  return {session:sessionShiny(),clicks:throws,rare:beastClicks,rate:elapsed>=60000?Math.round(throws*3600000/elapsed):null,
+    plan:beastPlan&&beastPlan.until>Date.now()?{...beastPlan}:null}
+}
 host.strategy=(action,data)=>{
+  if(action==='tracker')return tracker()
+  if(action==='beastOff'){beastPlan=null;return tracker()}
+  if(action==='beastPlan'){
+    if(!catching())throw Error('Ative o Auto Catch nesta conta antes de criar a regra.')
+    if(!data.item?.trim()||data.item.length>60||!Number.isSafeInteger(data.limit)||data.limit<1||data.limit>100||
+      !Number.isSafeInteger(data.reserve)||data.reserve<1||data.reserve>999999)throw Error('Confira espécie, limite e reserva.')
+    if(beastPlan?.until>Date.now()&&beastPlan.left)throw Error('Cancele a regra anterior primeiro.')
+    beastPlan={species:norm(data.item),left:data.limit,reserve:data.reserve,until:Date.now()+3600000}
+    return tracker()
+  }
   if(action==='huntStop'){
     if(hunting()){gen++;quick=false;active=false;trial=null;next=0}
     $('best').textContent='Hunt parada'
@@ -201,6 +231,7 @@ host.strategy=(action,data)=>{
   if(action==='ruleStatus')return ruleStatus()
   if(action==='read')return {...plan,sample:sample(),remaining:armed?.left??null}
   if(action==='catchOn'||action==='catchOff'){
+    if(action==='catchOff')beastPlan=null
     if(armed||busy)throw Error('Aguarde a ação em andamento')
     const on=action==='catchOn'
     if(on)pause(false)
@@ -472,6 +503,12 @@ function compareTargets(a,b){
     Number(urgent(b.entry))-Number(urgent(a.entry))||
     a.entry.count-b.entry.count||a.entry.life-b.entry.life||a.entry.at-b.entry.at
 }
+function allowBeast(entry,rare){
+  if(!rare||entry.beastTried||!beastPlan||beastPlan.left<=0||Date.now()>=beastPlan.until)return false
+  const species=norm(entry.name).replace(/\s+nv\.?\s*\d+$/,'')
+  const match=rare.title.match(/— você tem (\d+|\d{1,3}(?:[.]\d{3})+)$/i)
+  return species===beastPlan.species&&!!match&&Number(match[1].replaceAll('.',''))>beastPlan.reserve
+}
 function throwProtected(button,entry){
   const slot=button.dataset.slot
   const identity=()=>button.dataset.slot===slot&&
@@ -483,7 +520,7 @@ function throwProtected(button,entry){
   const normal=options.find(b=>!ballName(b).includes('beast')&&/ball$/.test(ballName(b))&&b.classList.contains('on'))||
     options.find(b=>['poke ball','great ball','ultra ball'].includes(ballName(b)))
   const rare=options.find(b=>ballName(b)==='beast ball')
-  const useRare=$('exclusive').checked&&entry.shiny&&!entry.beastTried&&rare
+  const useRare=allowBeast(entry,rare)
   const choice=useRare?rare:normal
   if(!choice||useRare&&!normal||button.disabled||!visible(button))return false
   const before=ballName(normal)
@@ -492,8 +529,8 @@ function throwProtected(button,entry){
     if(!choice.classList.contains('on'))choice.click()
     const on=ballOptions().filter(b=>b.classList.contains('on'))
     if(on.length!==1||ballName(on[0])!==chosen||!visible(button)||button.disabled||
-      !catching()||busy||armed||!identity()||button.getAttribute('aria-disabled')==='true'||(chosen==='beast ball'&&!entry.shiny))return false
-    if(useRare)entry.beastTried=true
+      !catching()||busy||armed||!identity()||button.getAttribute('aria-disabled')==='true'||(useRare&&!allowBeast(entry,on[0])))return false
+    if(useRare){entry.beastTried=true;beastPlan.left--}
     button.click()
     if(entry.shiny)shinyClicks++
     if(useRare)beastClicks++
@@ -583,11 +620,12 @@ function captureReason(){
 let paused=false
 try{paused=localStorage.getItem('smartdeck:paused')==='true'}catch{}
 function pause(value){
+  if(value)beastPlan=null
   paused=value
   $('stop').dataset.paused=String(value)
   try{localStorage.setItem('smartdeck:paused',String(value))}catch{}
 }
-$('capture').addEventListener('change',()=>{if($('capture').checked)setReason('');updateDeckText('status',statusText())})
+$('capture').addEventListener('change',()=>{if(!$('capture').checked)beastPlan=null;if($('capture').checked)setReason('');updateDeckText('status',statusText())})
 const catching=()=>!paused&&$('capture').checked
 $('start').onclick=()=>{pause(false);active=true;next=0;updateDeckText('status',statusText());log('Automações ativadas')}
 $('stop').onclick=()=>{pause(true);if(armed)endRule("Regra interrompida pela pausa geral");quick=false;active=false;gen++;updateDeckText('status',statusText());log('Tudo pausado')}
@@ -627,6 +665,7 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 28 carregado')
+log('Smart Deck 1.5 beta 29 carregado')
 })();
+
 

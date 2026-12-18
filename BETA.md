@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.28 · Windows x64
+# Smart Deck 1.5.0-beta.29 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Shiny Tracker na beta 29
+
+O jogo sorteia shiny por lançamento. A opção antiga não ativa gastos. Em Farm Automático, Shiny, confira os contadores visíveis da sessão, compare as bolas da ficha e estime tempo por ritmo. Beast por espécie é opcional, pode gastar em alvos comuns e exige limite por regra e reserva. A regra expira após uma hora, sem renovação automática.
 
 ## Auto Catch na beta 28
 

@@ -191,7 +191,7 @@ function shinyForecast(den,n,catchPct,lure=false){
   const p=Math.min(1,(lure?2:1)/den),joint=p*catchPct/100
   const chance=x=>n===0?0:-Math.expm1(n*Math.log1p(-x))
   const goal=x=>joint===0?null:joint===1?1:Math.ceil(Math.log1p(-x)/Math.log1p(-joint))
-  return {seen:chance(p),caught:chance(joint),expected:n*joint,median:goal(.5),p90:goal(.9)}
+  return {seen:chance(p),caught:chance(joint),expected:n*joint,median:goal(.5),p90:goal(.9),p99:goal(.99)}
 }
 function preyBudget(cost,budget){
   let rolls=0,total=0
@@ -219,3 +219,4 @@ function farmTotals(accounts){
   return totals
 }
 if(typeof module!=='undefined')module.exports.farmTotals=farmTotals
+
