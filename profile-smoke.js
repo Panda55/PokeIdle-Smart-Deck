@@ -294,14 +294,14 @@ function testFarm(){
   }
   const target=q('#target')
   target.onclick=()=>result.push(q('.caidos-bola.on').textContent)
-  window.farmTest.fire(target)
+  window.farmTest.fire(target,{name:'Alvo',shiny:target.dataset.shiny==='true'})
   target.dataset.shiny='true'
-  window.farmTest.fire(target)
+  window.farmTest.fire(target,{name:'Alvo',shiny:target.dataset.shiny==='true'})
   result.push(q('.caidos-bola.on').textContent)
   delete target.dataset.shiny
   q('.caidos-bola.on').remove()
   q('.caidos-bola').classList.add('on')
-  result.push(window.farmTest.fire(target))
+  result.push(window.farmTest.fire(target,{name:'Alvo',shiny:target.dataset.shiny==='true'}))
   exclusive.checked=false
   section.remove()
   delete window.farmTest
