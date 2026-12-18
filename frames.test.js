@@ -95,3 +95,24 @@ test('four minimized views avoid polling each refresh and restore immediately',(
     assert.equal(a.advance(100),6)
   }
 })
+
+test('ultra background uses two FPS and releases queued frames on focus',()=>{
+  for(let i=0;i<4;i++){
+    const a=account()
+    a.rate(2)
+    a.advance(1000)
+    a.events.pointermove()
+    assert.equal(a.advance(60000),120)
+    a.rate(20)
+    assert.equal(a.advance(1000),20)
+  }
+})
+test('account metrics exclude shared renderers and retain GPU process totals',()=>{
+  const s=fs.readFileSync('main.js','utf8')
+  const read=vm.runInNewContext(s.slice(s.indexOf('function readUsage('),s.indexOf('const usageHistory'))+'\nreadUsage')
+  const data=read([1,2,3].map(pid=>({pid,type:pid===3?'GPU':'Tab',cpu:{percentCPUUsage:2},memory:{workingSetSize:2048}})),[1,2,2,0])
+  assert.equal(data.total.ram,6)
+  assert.equal(data.graphics.cpu,2)
+  assert.equal(data.accounts[0].ram,2)
+  assert.equal(data.accounts.filter(Boolean).length,1)
+})

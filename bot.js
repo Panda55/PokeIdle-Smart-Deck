@@ -28,7 +28,7 @@ function installDeckFrames(host){
     if(!pending&&queue.size){
       // Avoid polling the display between 5 FPS frames. Leave one refresh for rAF.
       const delay=due-performance.now()-17
-      if(period===200&&delay>2){
+      if(period>=200&&delay>2){
         wake=setTimeout(()=>{wake=null;schedule()},delay)
         return
       }
@@ -66,13 +66,13 @@ function installDeckFrames(host){
     if(!queue.delete(key))cancel.call(window,key)
     restoreCancel()
   }
-  const prioritize=()=>{if(period===1000/15||period===1000/5)return;interactiveUntil=performance.now()+1500;due=0}
+  const prioritize=()=>{if(period===1000/15||period>=200)return;interactiveUntil=performance.now()+1500;due=0}
   for(const event of ['pointermove','pointerdown','wheel','keydown'])
     window.addEventListener(event,prioritize,{passive:true,capture:true})
   host.setDeckRate=fps=>{
-    if(![0,5,10,15,20,30].includes(fps))return
+    if(![0,2,5,10,15,20,30].includes(fps))return
     if(wake!==null){clearTimeout(wake);wake=null}
-    if(fps===15||fps===5)interactiveUntil=0
+    if(fps===15||fps===5||fps===2)interactiveUntil=0
     period=fps?1000/fps:0
     due=0
     if(fps&&window.requestAnimationFrame===request){
@@ -612,5 +612,6 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 26 carregado')
+log('Smart Deck 1.5 beta 27 carregado')
 })();
+

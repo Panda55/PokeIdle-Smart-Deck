@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.26 · Windows x64
+# Smart Deck 1.5.0-beta.27 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Ultraleve e medição local na beta 27
+
+Em Otimização, experimente Ultraleve com 5 FPS na grade, 20 em foco e 2 nas telas ocultas. Use Atualizar medições após 45 segundos em cada estado. As últimas 20 amostras ficam apenas em memória. A memória residente pode incluir páginas compartilhadas. Se houver atraso no jogo, retorne ao perfil anterior.
 
 ## Consumo em segundo plano na beta 26
 

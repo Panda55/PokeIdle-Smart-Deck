@@ -65,6 +65,12 @@ async function test(){
   await run("document.getElementById('huntSwitch').click()")
   await waitFor(()=>run("deck.farmSnapshot(2).then(x=>!x.hunting&&!x.captureOn)"),'hunt stopped')
   const rates=()=>Promise.all(win.contentView.children.filter(v=>v.webContents).map(v=>v.webContents.executeJavaScript("document.getElementById('psb08')?.dataset.frameRate")))
+  await run("deck.visual({performance:'ultra'})")
+  await waitFor(async()=> (await rates()).join(",")==="5,5,5,5","ultra grid")
+  win.hide()
+  await waitFor(async()=> (await rates()).join(",")==="2,2,2,2","ultra background")
+  win.show()
+  assert.equal(await run("deck.usage().then(Array.isArray)"),true)
   await run("deck.visual({performance:'night'})")
   await waitFor(async()=> (await rates()).join(',')==='10,10,10,10','night grid')
   await run("deck.layout('game',0,false)")
@@ -109,3 +115,4 @@ async function test(){
 setTimeout(()=>{console.error('Desktop QA timeout');app.exit(1)},60000).unref()
 require('./main.js')
 test().catch(e=>{console.error(e.message);app.exit(1)})
+

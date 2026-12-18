@@ -36,7 +36,35 @@ const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
 const ids=['capture','cd','cl','sh','be','exclusive','wave','auto','interval','gain','retry','max'];
 const limits={cd:[0.5,60],cl:[1,10],interval:[60,3600],gain:[0,100],retry:[3,60],max:[1,24]};
-function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {performance:['original','eco','night'].includes(x?.performance)?x.performance:'balanced',splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
+function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {performance:['original','eco','night','ultra'].includes(x?.performance)?x.performance:'balanced',splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
+// Only aggregated measurements leave the main process.
+function readUsage(metrics,pids){
+  const summary=rows=>rows.length?{
+    cpu:Math.round(rows.reduce((n,r)=>n+r.cpu.percentCPUUsage,0)*10)/10,
+    ram:Math.round(rows.reduce((n,r)=>n+r.memory.workingSetSize,0)/1024)
+  }:null
+  return {
+    accounts:pids.map(pid=>pid&&pids.filter(p=>p===pid).length===1?summary(metrics.filter(m=>m.pid===pid)):null),
+    graphics:summary(metrics.filter(m=>m.type==='GPU')),
+    total:summary(metrics)
+  }
+}
+const usageHistory=[]
+let lastUsageAt=0,lastMode=''
+function sampleUsage(){
+  try{
+    const now=Date.now()
+    const mode=win.isMinimized()||!win.isVisible()?'Minimizado':page!=='game'?'Painel':focus>=0?'Foco':'Grade'
+    const metrics=app.getAppMetrics()
+    if(lastUsageAt&&now-lastUsageAt<25000&&mode===lastMode){
+      const data=readUsage(metrics,views.map(v=>v.webContents.isDestroyed()?0:v.webContents.getOSProcessId()))
+      usageHistory.push({...data,at:now,mode})
+      if(usageHistory.length>20)usageHistory.shift()
+    }
+    lastMode=mode
+    lastUsageAt=now
+  }catch{lastUsageAt=0}
+}
 const rateCache=new WeakMap()
 function syncRate(v,i){
   const wc=v.webContents
@@ -44,7 +72,7 @@ function syncRate(v,i){
   const mode=prefs.visual.performance||'balanced'
   const minimized=win.isMinimized()||!win.isVisible()
   const hidden=page!=='game'||(focus>=0&&focus!==i)||minimized
-  const fps=mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?15:focus>=0?0:mode==='eco'?20:30
+  const fps=mode==='ultra'?(hidden?2:focus>=0?20:5):mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?15:focus>=0?0:mode==='eco'?20:30
   if(rateCache.get(wc)===fps)return
   rateCache.set(wc,fps)
   wc.executeJavaScript("(()=>{const h=document.getElementById('psb08');if(!h?.setDeckRate)return false;h.setDeckRate("+fps+");return true})()")
@@ -212,12 +240,12 @@ if(app.isPackaged&&!pro){
   setInterval(tick,21600000).unref();
 }
 handle('deck:update-install',async()=>{if(!updateState.ready)throw Error('Atualização não baixada');installing=true;await exitSafely()});
-handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('deck:visual',x=>{prefs.visual=visual(x);savePrefs();layout();return prefs.visual});handle('deck:prefs',()=>prefs);handle('deck:preferences',(x)=>{if(!Array.isArray(x.names)||x.names.length!==4||!['dark','light'].includes(x.theme))throw Error('Preferências inválidas');prefs={...prefs,channel:x.channel==='beta'?'beta':'stable',names:x.names.map(n=>String(n).trim().slice(0,40)),theme:x.theme};savePrefs();return prefs});handle('deck:health',()=>health);handle('deck:farm-snapshot',async i=>{const wc=account(i);if(!trusted(wc.getURL()))return null;let timeout,raw
+handle('deck:fullscreen',()=>win.setFullScreen(!win.isFullScreen()));handle('deck:visual',x=>{prefs.visual=visual(x);savePrefs();layout();return prefs.visual});handle('deck:prefs',()=>prefs);handle('deck:preferences',(x)=>{if(!Array.isArray(x.names)||x.names.length!==4||!['dark','light'].includes(x.theme))throw Error('Preferências inválidas');prefs={...prefs,channel:x.channel==='beta'?'beta':'stable',names:x.names.map(n=>String(n).trim().slice(0,40)),theme:x.theme};savePrefs();return prefs});handle('deck:usage',()=>usageHistory);handle('deck:health',()=>health);handle('deck:farm-snapshot',async i=>{const wc=account(i);if(!trusted(wc.getURL()))return null;let timeout,raw
 try{
   raw=await Promise.race([wc.executeJavaScript("document.getElementById('psb08')?.dataset.farmSnapshot||null"),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000)})])
 }finally{clearTimeout(timeout)}
 if(!raw)return null;const x=JSON.parse(raw);if(!Number.isFinite(x.observedAt)||Math.abs(Date.now()-x.observedAt)>15000)return null;return {sessionXP:Number.isSafeInteger(x.sessionXP)&&x.sessionXP>=0?x.sessionXP:0,sessionTrainer:Number.isSafeInteger(x.sessionTrainer)&&x.sessionTrainer>=0?x.sessionTrainer:0,sessionKills:Number.isSafeInteger(x.sessionKills)&&x.sessionKills>=0?x.sessionKills:0,hunting:x.hunting===true,recommendation:String(x.recommendation||"").slice(0,300),hunt:String(x.hunt||'').slice(0,200),reason:String(x.reason||"").slice(0,12),seconds:Number(x.seconds)||0,count:Number(x.count)||0,trainer:Number(x.trainer)||0,total:Number(x.total)||0,perKill:Number(x.perKill)||0,xp:Number(x.xp)||0,kills:Number(x.kills)||0,captureOn:x.captureOn===true,active:x.active===true,busy:x.busy===true,lastThrow:Number(x.lastThrow)||0,targets:Number(x.targets)||0,captureClicks:Number(x.captureClicks)||0,shinyAnnouncements:Number(x.shinyAnnouncements)||0,confirmedTrips:Number(x.confirmedTrips)||0,observedAt:x.observedAt}});handle('deck:version',()=>app.getVersion());handle('deck:layout',(p,f,compact)=>{if(!['game','accounts','settings','help'].includes(p)||![-1,0,1,2,3].includes(f))throw Error('Vista inválida');if(typeof compact==='boolean')railWidth=compact?64:204;page=p;focus=f;layout()});handle('deck:command',(i,a,s)=>{if(!['read','save','start','stop','scan'].includes(a))throw Error('Ação inválida');const clean={};if(a==='save'){for(const id of ids){if(!(id in (s||{})))continue;if(limits[id]){const n=Number(s[id]);if(!Number.isFinite(n))throw Error('Valor inválido');clean[id]=Math.max(limits[id][0],Math.min(limits[id][1],n))}else{if(typeof s[id]!=='boolean')throw Error('Valor inválido');clean[id]=s[id]}}}return command(i,a,clean)});handle('deck:reload',i=>account(i).loadURL(url));handle('deck:browser',()=>shell.openExternal(url));
-setupSupport();installRecovery();installBackground();await win.loadFile('index.html');layout();win.on('resize',queueLayout);for(const event of ['hide','show','minimize','restore'])win.on(event,()=>views.forEach(syncRate));win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Restaurar quatro telas',click:restoreGrid},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
+setupSupport();installRecovery();installBackground();await win.loadFile('index.html');layout();win.on('resize',queueLayout);for(const event of ['hide','show','minimize','restore'])win.on(event,()=>views.forEach(syncRate));win.on('close',e=>{if(!quitting){e.preventDefault();win.hide()}});const show=()=>{win.show();win.restore();win.focus();layout()};tray=new Tray(icon.resize({width:32,height:32}));applyBackground();tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir',click:show},{label:'Restaurar quatro telas',click:restoreGrid},{label:'Sair',click:()=>app.quit()}]));tray.on('double-click',show);Menu.setApplicationMenu(null);setInterval(()=>{if(!quitting){sampleUsage();if(prefs.background&&!background.held())applyBackground();views.forEach((_,i)=>watch(i))}},15000).unref();setInterval(()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))},30000).unref();
 win.on('hide',()=>{if(!quitting)saveProfiles().catch(()=>console.warn('Falha ao salvar perfis'))});
 });
 
@@ -339,3 +367,4 @@ async function watch(i){
     if(++h.fail>=3)recover(i)
   }finally{h.checking=false}
 }
+
