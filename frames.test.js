@@ -5,26 +5,30 @@ const source=fs.readFileSync('bot.js','utf8')
 const start=source.indexOf('function installDeckFrames(')
 const end=source.indexOf('\ninstallDeckFrames(host)',start)
 function account(){
-  let time=0,id=0,count=0
+  let time=0,id=0,count=0,requests=0
+  const timers=new Map()
   const callbacks=new Map(),events={},host={dataset:{}}
   const window={
     addEventListener:(key,fn)=>events[key]=fn,
-    requestAnimationFrame(fn){callbacks.set(++id,fn);return id},
+    requestAnimationFrame(fn){requests++;callbacks.set(++id,fn);return id},
     cancelAnimationFrame(key){callbacks.delete(key)}
   }
   const nativeCancel=window.cancelAnimationFrame
-  vm.runInNewContext(source.slice(start,end)+'\ninstallDeckFrames(host)',{window,host,performance:{now:()=>time}})
+  vm.runInNewContext(source.slice(start,end)+'\ninstallDeckFrames(host)',{window,host,
+    setTimeout(fn,ms){timers.set(++id,{fn,at:time+ms});return id},
+    clearTimeout(key){timers.delete(key)},performance:{now:()=>time}})
   function advance(ms,hz=60){
     const before=count,origin=time
     for(let frame=1;frame<=Math.round(ms*hz/1000);frame++){
       time=origin+frame*1000/hz
+      for(const [key,t] of timers)if(t.at<=time){timers.delete(key);t.fn()}
       for(const [key,fn] of [...callbacks])if(callbacks.delete(key))fn(time)
     }
     return count-before
   }
   function animate(){count++;window.requestAnimationFrame(animate)}
   window.requestAnimationFrame(animate)
-  return {window,nativeCancel,advance,events,rate:host.setDeckRate,sleep:()=>{time+=60000}}
+  return {requests:()=>requests,window,nativeCancel,advance,events,rate:host.setDeckRate,sleep:()=>{time+=60000}}
 }
 test('grid pacing stays near target on 60, 75 and 144 Hz displays',()=>{
   for(const hz of [60,75,144])for(const fps of [30,20,15,10,5]){
@@ -78,4 +82,16 @@ test('reattach a detached controller without starting a second timer',()=>{
   const window={[Symbol.for('smartdeck.controller.v1')]:host}
   vm.runInNewContext(source,{window,document,HTMLElement})
   assert.equal(host.isConnected,true)
+})
+
+test('four minimized views avoid polling each refresh and restore immediately',()=>{
+  for(let i=0;i<4;i++){
+    const a=account()
+    a.rate(5)
+    a.advance(1000)
+    assert.equal(a.advance(60000),300)
+    assert.ok(a.requests()<950)
+    a.rate(0)
+    assert.equal(a.advance(100),6)
+  }
 })

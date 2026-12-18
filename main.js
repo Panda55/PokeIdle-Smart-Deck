@@ -42,8 +42,9 @@ function syncRate(v,i){
   const wc=v.webContents
   if(wc.isDestroyed()||!trusted(wc.getURL())||wc.isLoadingMainFrame())return
   const mode=prefs.visual.performance||'balanced'
-  const hidden=page!=='game'||(focus>=0&&focus!==i)||win.isMinimized()||!win.isVisible()
-  const fps=mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:hidden?15:focus>=0?0:mode==='eco'?20:30
+  const minimized=win.isMinimized()||!win.isVisible()
+  const hidden=page!=='game'||(focus>=0&&focus!==i)||minimized
+  const fps=mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?15:focus>=0?0:mode==='eco'?20:30
   if(rateCache.get(wc)===fps)return
   rateCache.set(wc,fps)
   wc.executeJavaScript("(()=>{const h=document.getElementById('psb08');if(!h?.setDeckRate)return false;h.setDeckRate("+fps+");return true})()")

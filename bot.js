@@ -22,8 +22,16 @@ function installDeckFrames(host){
   const request=window.requestAnimationFrame,cancel=window.cancelAnimationFrame
   const queue=new Map()
   let id=-1,pending=false,period=0,due=0,interactiveUntil=0
+  let wake=null
   function schedule(){
+    if(wake!==null)return
     if(!pending&&queue.size){
+      // Avoid polling the display between 5 FPS frames. Leave one refresh for rAF.
+      const delay=due-performance.now()-17
+      if(period===200&&delay>2){
+        wake=setTimeout(()=>{wake=null;schedule()},delay)
+        return
+      }
       pending=true
       request.call(window,flush)
     }
@@ -63,6 +71,7 @@ function installDeckFrames(host){
     window.addEventListener(event,prioritize,{passive:true,capture:true})
   host.setDeckRate=fps=>{
     if(![0,5,10,15,20,30].includes(fps))return
+    if(wake!==null){clearTimeout(wake);wake=null}
     if(fps===15||fps===5)interactiveUntil=0
     period=fps?1000/fps:0
     due=0
@@ -74,6 +83,7 @@ function installDeckFrames(host){
       restoreCancel()
     }
     host.dataset.frameRate=String(fps)
+    schedule()
   }
 }
 installDeckFrames(host)
@@ -602,5 +612,5 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 25 carregado')
+log('Smart Deck 1.5 beta 26 carregado')
 })();

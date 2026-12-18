@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.25 · Windows x64
+# Smart Deck 1.5.0-beta.26 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Consumo em segundo plano na beta 26
+
+Com o Deck minimizado ou na bandeja, os modos Equilibrado e Economia também limitam animações a 5 FPS. O limitador evita consultar cada quadro entre atualizações. Original continua sem limite.
 
 ## Modo noturno na beta 25
 
