@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.27 · Windows x64
+# Smart Deck 1.5.0-beta.28 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Auto Catch na beta 28
+
+Com Beast só em shiny ativado, o Deck tenta uma Beast por alvo reconhecido e volta à bola normal se a captura continuar ativa. A proteção de estoque pode pausar a captura. A fila prioriza shinies e depois alvos com até 20% do tempo restante. Contas e Estatísticas mostram tentativas em shiny e com Beast por sessão, sem inferir sucesso.
 
 ## Ultraleve e medição local na beta 27
 

@@ -465,13 +465,25 @@ function ballOptions(){
 }
 const ballName=b=>norm(b?.title.split(' —')[0])
 const shinyTarget=b=>b.dataset.shiny==='true'||(b.dataset.shiny==null&&/^shiny\s+\S/i.test(b.querySelector('.caido-quem')?.textContent.trim()||''))
-function throwProtected(button){
+let shinyClicks=0,beastClicks=0
+function compareTargets(a,b){
+  const urgent=e=>Number.isFinite(e.life)&&e.life<=20
+  return Number(b.entry.shiny)-Number(a.entry.shiny)||
+    Number(urgent(b.entry))-Number(urgent(a.entry))||
+    a.entry.count-b.entry.count||a.entry.life-b.entry.life||a.entry.at-b.entry.at
+}
+function throwProtected(button,entry){
+  const slot=button.dataset.slot
+  const identity=()=>button.dataset.slot===slot&&
+    (button.querySelector('.caido-quem')?.textContent.trim()||slot)===entry.name&&
+    shinyTarget(button)===entry.shiny
+  if(!identity())return false
   const options=ballOptions(),selected=options.filter(b=>b.classList.contains('on'))
   if(selected.length!==1)return false
   const normal=options.find(b=>!ballName(b).includes('beast')&&/ball$/.test(ballName(b))&&b.classList.contains('on'))||
     options.find(b=>['poke ball','great ball','ultra ball'].includes(ballName(b)))
   const rare=options.find(b=>ballName(b)==='beast ball')
-  const useRare=$('exclusive').checked&&shinyTarget(button)&&rare
+  const useRare=$('exclusive').checked&&entry.shiny&&!entry.beastTried&&rare
   const choice=useRare?rare:normal
   if(!choice||useRare&&!normal||button.disabled||!visible(button))return false
   const before=ballName(normal)
@@ -480,8 +492,11 @@ function throwProtected(button){
     if(!choice.classList.contains('on'))choice.click()
     const on=ballOptions().filter(b=>b.classList.contains('on'))
     if(on.length!==1||ballName(on[0])!==chosen||!visible(button)||button.disabled||
-      !catching()||busy||armed||(chosen==='beast ball'&&!shinyTarget(button)))return false
+      !catching()||busy||armed||!identity()||button.getAttribute('aria-disabled')==='true'||(chosen==='beast ball'&&!entry.shiny))return false
+    if(useRare)entry.beastTried=true
     button.click()
+    if(entry.shiny)shinyClicks++
+    if(useRare)beastClicks++
     return true
   }finally{
     if(useRare){
@@ -511,10 +526,11 @@ const eligible=targets.map(button=>{
   const name=button.querySelector('.caido-quem')?.textContent.trim()||key
   const width=button.querySelector('.caido-tempo i')?.style.width||''
   const life=width.endsWith('%')?parseFloat(width):NaN
+  const shiny=shinyTarget(button)
   let entry=attempts.get(key)
   // A countdown starting over signals a new target even if a slot is reused.
-  if(!entry||name!==entry.name||life>entry.life+2){
-    entry={name,count:0,life,at:0}
+  if(!entry||name!==entry.name||shiny!==entry.shiny||life>entry.life+2){
+    entry={name,shiny,count:0,life,at:0,beastTried:entry?.name===name&&entry.beastTried}
     attempts.set(key,entry)
   }
   if(Number.isFinite(life))entry.life=life
@@ -526,14 +542,13 @@ if(targets.length>1)waveUntil=now+1500
 const fast=$('wave').checked&&now<waveUntil
 const gap=fast?500:interval
 const due=({entry})=>Math.max(last?last+gap:0,entry.count?entry.at+interval:0)
-const ready=eligible.filter(t=>due(t)<=now).sort((a,b)=>
-  Number(shinyTarget(b.button))-Number(shinyTarget(a.button))||a.entry.count-b.entry.count||a.entry.life-b.entry.life||a.entry.at-b.entry.at)
+const ready=eligible.filter(t=>due(t)<=now).sort(compareTargets)
 if(!ready.length){
   scheduleThrow(Math.min(...eligible.map(due))-now)
   return
 }
 const {button,entry}=ready[0]
-if(!throwProtected(button)){
+if(!throwProtected(button,entry)){
   if(!blockedBall)log('Sem bola normal confirmada. Verifique a seleção.')
   blockedBall=true
   return
@@ -603,7 +618,7 @@ function tick(){
     else tryCatch()
     sample()
     const captureOn=catching()&&!busy&&!armed
-    host.dataset.farmSnapshot=JSON.stringify({...sessionTotals,hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
+    host.dataset.farmSnapshot=JSON.stringify({...sessionTotals,hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyClicks,beastClicks,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
     updateDeckText('current','Atual: '+current())
     updateDeckText('status',statusText())
     if(hunting()&&!busy&&!armed&&Date.now()>=next)run(true)
@@ -612,6 +627,6 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 27 carregado')
+log('Smart Deck 1.5 beta 28 carregado')
 })();
 
