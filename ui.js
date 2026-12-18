@@ -219,8 +219,8 @@ async function displayUsage(){
     if(!rows.length)box.textContent='Mantenha o Deck na grade ou minimizado por 45 segundos e volte para atualizar.'
   }catch{box.textContent='Medições indisponíveis.'}
 }
-$('usageRefresh').onclick=displayUsage
 $('settings').append(planPanel)
+$('usageRefresh').onclick=displayUsage
 $('perfMode').onchange=()=>{visualPrefs.performance=$('perfMode').value;saveVisual()}
 syncVisual()
 const sections=document.createElement('nav')
