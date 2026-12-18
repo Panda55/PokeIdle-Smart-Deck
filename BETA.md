@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.29 · Windows x64
+# Smart Deck 1.5.0-beta.30 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Orçamento e ranking na beta 30
+
+Auto Prey exige teto diário por perfil local e saldo mínimo. Cada clique de confirmação reserva Coins até a meia-noite local, mesmo se o jogo não confirmar o gasto. As dez últimas reservas ficam disponíveis no dia. Estatísticas compara até cinco Hunts medidas em 30 minutos.
 
 ## Shiny Tracker na beta 29
 

@@ -102,6 +102,16 @@ overview.innerHTML=`<h2>Rendimento das quatro contas</h2>
 <div id="farmMetrics"></div><div id="farmRows"></div>
 <p id="farmCoverage"></p><small>Os totais somam as sessões disponíveis. Cada conta começa do zero quando a tela do jogo é recarregada. O ritmo usa até 5 minutos de combate.</small>`
 farmPanel.prepend(overview)
+const ranking=document.createElement('pre')
+farmPanel.append(ranking)
+async function readRanking(i){
+  try{
+    const rows=await deck.strategy(i,'ranking')
+    if(i!==idx()||destination!=='stats')return
+    ranking.textContent='Hunts medidas · últimas leituras em 30 min · '+prefs.names[i]+'\n'+
+      (rows.length?rows.map((r,n)=>(n+1)+'. '+r.name+' Nv '+r.level+' · '+r.xp.toLocaleString('pt-BR')+' XP/h · '+r.kills+' abates/h').join('\n'):'Aguardando medições.')
+  }catch{if(i===idx())ranking.textContent='Histórico indisponível'}
+}
 farmTitle.textContent='Detalhes da conta selecionada'
 function updateLabel(node,value){
   if(node.textContent!==value)node.textContent=value
@@ -147,7 +157,7 @@ async function refreshFarm(){if(page!=='settings'||destination==='opt'||farmRead
   const i=idx()
   try{
     const rows=destination==='stats'?await Promise.all([0,1,2,3].map(n=>deck.farmSnapshot(n).catch(()=>null))):null
-    if(rows&&destination==='stats')showFarmOverview(rows)
+    if(rows&&destination==='stats'){showFarmOverview(rows);void readRanking(i)}
     const x=rows?rows[i]:await deck.farmSnapshot(i)
     if(i!==idx()||page!=='settings')return;$('huntNote').textContent=x?.recommendation||'';farmText.textContent=x?['Hunt: '+x.hunt,'Estado: '+(captureStates[x.reason]||'Aguardando'),rateSummary(x),'Cliques de captura: '+x.captureClicks,'Tentativas com Beast: '+x.beastClicks,'Anúncios shiny: '+x.shinyAnnouncements,'Viagens confirmadas: '+x.confirmedTrips].join('\n'):'Telemetria indisponível';}catch(e){farmText.textContent='Telemetria indisponível';}finally{farmReading=false}}
 setInterval(refreshFarm,3000);$('account').addEventListener('change',()=>{farmText.textContent='Aguardando dados da conta';refreshFarm()});
@@ -202,7 +212,11 @@ planPanel.innerHTML=`
 <div class="bar"><select id="rule"><option value="prey">Prey · orçamento em Coins</option><option value="buy">Compra · máximo em gemas</option><option value="sell">Venda · mínimo em gemas</option></select>
 <select id="bonus"><option>spawn</option><option>captura</option><option>dano</option><option>defesa</option></select>
 <input id="item" hidden placeholder="Nome exato do item">
-<input id="limit" type="number" min="1" placeholder="Limite">
+<input id="limit" type="number" min="1" placeholder="Limite por regra" aria-label="Limite por regra">
+<div id="preyCaps"><label>Teto diário (Coins) <input id="daily" type="number" min="1"></label>
+<label>Saldo mínimo após giro <input id="floor" type="number" value="0" min="0"></label>
+<p>Por perfil local, até meia-noite. Cada confirmação fica reservada mesmo se falhar. O teto inclui reservas anteriores do Deck neste perfil. Não inclui gastos manuais.</p>
+<pre id="preyHistory"></pre></div>
 <button id="preview">Testar sem gastar</button><button id="arm">Ativar Auto Prey</button><button id="cancel">Cancelar regra</button></div>
 <output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Desempenho e divisórias</summary>
 <label>Renderização <select id="perfMode"><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="night">Noturno · 10 FPS</option><option value="ultra">Ultraleve · 5 FPS</option><option value="original">Original do jogo</option></select></label>
@@ -378,17 +392,24 @@ $('account').addEventListener('change',()=>{
   calculateShiny()
   if(sections.children[2].getAttribute('aria-pressed')==='true')readTracker()
 })
+const caps=()=>({daily:$('daily').valueAsNumber,floor:$('floor').valueAsNumber})
+$('account').addEventListener('change',()=>{
+  $('daily').value=$('limit').value=$('preyHistory').textContent=''
+  $('floor').value='0'
+  resetPreview()
+  refreshRule()
+})
 let previewSeq=0
 function resetPreview(){
   previewSeq++
   $('previewResult').textContent=''
   $('previewResult').removeAttribute('data-state')
 }
-for(const id of ['item','limit','bonus'])$(id).addEventListener('input',resetPreview)
+for(const id of ['item','limit','bonus','daily','floor'])$(id).addEventListener('input',resetPreview)
 $('preview').onclick=async()=>{
   resetPreview()
   const request=previewSeq,i=idx()
-  const rule={kind:$('rule').value,item:$('rule').value==='prey'?$('bonus').value:$('item').value.trim(),limit:$('limit').valueAsNumber}
+  const rule={...caps(),kind:$('rule').value,item:$('rule').value==='prey'?$('bonus').value:$('item').value.trim(),limit:$('limit').valueAsNumber}
   try{
     const check=await deck.strategy(i,'preview',rule)
     if(request!==previewSeq||i!==idx())return
@@ -402,12 +423,18 @@ $('rule').onchange=()=>{
   resetPreview()
   $('preview').hidden=false
   $('arm').textContent=$('rule').value==='prey'?'Ativar Auto Prey':'Ativar ordem real'
+  $('preyCaps').hidden=$('rule').value!=='prey'
   $('bonus').hidden=$('rule').value!=='prey'
   $('item').hidden=!$('bonus').hidden
   $('limit').value=''
 }
 let ruleSeq=0
 function presentRule(result){
+  if('daily' in result){
+    const d=result.daily
+    $('preyHistory').textContent=d?'Reservado hoje · '+d.total.toLocaleString('pt-BR')+' Coins'+
+      d.events.slice(0,10).map(e=>'\n'+new Date(e.at).toLocaleTimeString('pt-BR')+' · '+e.item+' · '+e.cost.toLocaleString('pt-BR')).join(''):'Orçamento indisponível'
+  }
   $('preview').disabled=result.running
   $('ruleState').textContent=result.text
   $('arm').disabled=result.running
@@ -425,18 +452,18 @@ setInterval(refreshRule,2000)
 for(const action of ['arm','cancel'])$(action).onclick=async()=>{
   const i=idx(),kind=$('rule').value,limit=$('limit').valueAsNumber
   const item=kind==='prey'?$('bonus').value:$('item').value.trim()
-  const seq=++ruleSeq
+  const seq=++ruleSeq,params={kind,limit,item,...caps()}
   resetPreview()
   $('ruleMsg').textContent=''
   $(action).disabled=true
   try{
     if(action==='arm'&&kind==='prey'){
-      const check=await deck.strategy(i,'preview',{kind,limit,item})
+      const check=await deck.strategy(i,'preview',params)
       if(i!==idx()||seq!==ruleSeq)return
       if(!check.ok)throw Error(check.text)
       if(!confirm('Conta '+(i+1)+' · Primeira cartela · '+check.text+' Autorizar até '+limit.toLocaleString('pt-BR')+' Coins reais do jogo?'))return
     }
-    const result=await deck.strategy(i,action,{kind,limit,item})
+    const result=await deck.strategy(i,action,params)
     if(i===idx()&&seq===ruleSeq)presentRule(result)
   }catch(e){
     if(i===idx()){$('ruleMsg').textContent=e.message;refreshRule()}
@@ -603,5 +630,6 @@ deck.edition().then(edition=>{
   $('rule').onchange()
   for(const name of ['arm','cancel','ruleState'])$(name).hidden=true
 })
+
 
 

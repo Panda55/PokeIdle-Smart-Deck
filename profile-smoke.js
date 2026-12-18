@@ -270,7 +270,7 @@ function testFarm(){
     <button id="target" class="caido" data-slot="1"><span class="caido-quem">Alvo</span></button>`
   document.body.append(section)
   const q=s=>section.querySelector(s),api=document.getElementById('psb08').strategy
-  const rule={kind:'prey',item:'spawn',limit:3000000}
+  const rule={kind:'prey',item:'spawn',limit:3000000,daily:10000000,floor:1000000}
   let paid=0
   q('.pry-re').onclick=()=>q('#confirmar').hidden=false
   q('#confirmar-sim').onclick=()=>{paid++;q('#confirmar').hidden=true}
@@ -309,4 +309,5 @@ function testFarm(){
   delete window.farmTest
   return result
 }
+
 

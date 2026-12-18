@@ -153,7 +153,7 @@ function sample(){
   const name=meter.hunt.split('·')[0].trim(),lv=level(meter.hunt)
   const key=name.toLowerCase()+'@'+lv
   history.delete(key)
-  history.set(key,{xp:progress.xp,at:now})
+  history.set(key,{name,level:lv,kills:progress.kills,xp:progress.xp,at:now})
   if(history.size>64)history.delete(history.keys().next().value)
   return {name,level:lv,...progress}
 }
@@ -165,6 +165,24 @@ function endRule(note){
   armed=null
   ruleNote=note
   log(note)
+}
+const ledgerKey='smartdeck.prey.v1'
+function preyDay(){
+  const date=new Date()
+  const day=date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate()
+  const raw=localStorage.getItem(ledgerKey)
+  const d=raw===null?null:JSON.parse(raw)
+  if(raw!==null&&(!d||!Number.isSafeInteger(d.day)||d.day>day||!Number.isSafeInteger(d.total)||d.total<0||!Array.isArray(d.events)))throw Error('Histórico de Prey inválido')
+  return d?.day===day?d:{day,total:0,events:[]}
+}
+function reservePrey(rule,cost,after){
+  const d=preyDay()
+  if(rule.day!==d.day||cost>rule.left||cost>rule.daily-d.total||!Number.isSafeInteger(after)||after<rule.floor)return false
+  d.total+=cost
+  d.events=[{at:Date.now(),cost,item:rule.item},...d.events].slice(0,10)
+  const value=JSON.stringify(d)
+  localStorage.setItem(ledgerKey,value)
+  return localStorage.getItem(ledgerKey)===value
 }
 function ruleStatus(){
   if(!armed)return {running:false,text:ruleNote}
@@ -228,7 +246,12 @@ host.strategy=(action,data)=>{
     const {ok,text}=inspectMarket(data)
     return {ok,text}
   }
-  if(action==='ruleStatus')return ruleStatus()
+  if(action==='ruleStatus'){
+    let daily=null
+    try{daily=preyDay()}catch{}
+    return {...ruleStatus(),daily}
+  }
+  if(action==='ranking')return [...history.values()].filter(x=>Date.now()>=x.at&&Date.now()-x.at<=1800000).sort((a,b)=>b.xp-a.xp).slice(0,5)
   if(action==='read')return {...plan,sample:sample(),remaining:armed?.left??null}
   if(action==='catchOn'||action==='catchOff'){
     if(action==='catchOff')beastPlan=null
@@ -262,7 +285,7 @@ host.strategy=(action,data)=>{
     if(data.kind==='prey'){const check=inspectPrey(data);if(!check.ok)throw Error(check.text)}
     nextRule=0
     ruleNote=data.kind==='prey'?'Abra a primeira cartela.':'Abra a confirmação de uma unidade no Mercado.'
-    armed={...data,left:data.limit,until:Date.now()+300000}
+    armed={...data,day:data.kind==="prey"?preyDay().day:null,left:data.limit,until:Date.now()+300000}
     log('Regra temporária ativada por até 5 min');return ruleStatus()
   }
 }
@@ -295,10 +318,14 @@ function inspectPrey(rule){
   const buttons=[...card.querySelectorAll('button.pry-re[data-cat="bonus"]')].filter(visible)
   if(buttons.length!==1||buttons[0].disabled)return block('Rolagem de bônus indisponível. Confira o saldo.')
   const button=buttons[0],cost=preyCost(button.title,Number.MAX_SAFE_INTEGER)
-  const plan=preyBudget(cost,rule.left??rule.limit)
+  if(!Number.isSafeInteger(rule.daily)||rule.daily<1||!Number.isSafeInteger(rule.floor)||rule.floor<0)return block('Informe teto diário e saldo mínimo.')
+  let d
+  try{d=preyDay()}catch{return block('Não foi possível verificar o orçamento diário.')}
+  if(rule.day&&rule.day!==d.day)return block('Dia alterado. Ative uma nova regra.')
+  const plan=preyBudget(cost,Math.min(rule.left??rule.limit,Math.max(0,rule.daily-d.total)))
   if(!plan)return block('Preço não reconhecido.')
   if(!plan.rolls)return block('Orçamento insuficiente para '+cost.toLocaleString('pt-BR')+' Coins.')
-  return {ok:true,button,cost,text:current+' → '+rule.item+' · próxima '+cost.toLocaleString('pt-BR')+' Coins · até '+plan.rolls+' rolagens, total '+plan.total.toLocaleString('pt-BR')+' Coins.'}
+  return {ok:true,button,cost,text:'Teto diário '+rule.daily.toLocaleString('pt-BR')+' · reservado hoje '+d.total.toLocaleString('pt-BR')+' · saldo mínimo '+rule.floor.toLocaleString('pt-BR')+' · '+current+' → '+rule.item+' · próxima '+cost.toLocaleString('pt-BR')+' Coins · até '+plan.rolls+' rolagens, total '+plan.total.toLocaleString('pt-BR')+' Coins.'}
 }
 function preyTick(){
   const rule=armed
@@ -322,6 +349,9 @@ function preyTick(){
     rule!==armed||cost>rule.left||Date.now()>=rule.until){
     endRule('Confirmação incompatível. Nenhum gasto autorizado pelo Deck. Feche o diálogo.');return
   }
+  let reserved=false
+  try{reserved=reservePrey(rule,cost,Number(read('.fim > b').replaceAll('.','')))}catch{}
+  if(!reserved){endRule('Saldo mínimo, teto diário ou registro indisponível. Feche a confirmação.');return}
   rule.left-=cost
   rule.previous=cost
   rule.sent=Date.now()
@@ -665,7 +695,8 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 29 carregado')
+log('Smart Deck 1.5 beta 30 carregado')
 })();
+
 
 
