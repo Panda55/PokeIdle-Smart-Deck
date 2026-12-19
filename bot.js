@@ -251,7 +251,7 @@ host.strategy=(action,data)=>{
     try{daily=preyDay()}catch{}
     return {...ruleStatus(),daily}
   }
-  if(action==='ranking')return [...history.values()].filter(x=>Date.now()>=x.at&&Date.now()-x.at<=1800000).sort((a,b)=>b.xp-a.xp).slice(0,5)
+  if(action==='ranking')return [...history.values()].filter(x=>Date.now()>=x.at&&Date.now()-x.at<=1800000).sort((a,b)=>b.xp-a.xp).slice(0,64)
   if(action==='read')return {...plan,sample:sample(),remaining:armed?.left??null}
   if(action==='catchOn'||action==='catchOff'){
     if(action==='catchOff')beastPlan=null
@@ -701,7 +701,7 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 31 carregado')
+log('Smart Deck 1.5 beta 32 carregado')
 })();
 
 

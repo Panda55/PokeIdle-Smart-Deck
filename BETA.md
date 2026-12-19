@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.31 · Windows x64
+# Smart Deck 1.5.0-beta.32 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Beta 32
+
+Estatísticas ganha cartões responsivos e ranking por XP ou abates por hora, com tempo médio por abate.
 
 ## Beta 31
 

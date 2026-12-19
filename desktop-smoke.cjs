@@ -87,6 +87,9 @@ async function test(){
   await waitFor(async()=> (await rates()).join(',')==='0,0,0,0','original rates')
   await run("document.querySelector('[data-page=stats]').click()")
   await waitFor(()=>run("document.querySelectorAll('#farmRows progress').length===4"),'account dashboard')
+  await run("document.getElementById('rankKills').click()")
+  assert.equal(await run("document.getElementById('rankKills').getAttribute('aria-pressed')"),'true')
+  await run("document.getElementById('rankXP').click()")
   await run("document.querySelector('[data-page=game]').click()")
   await waitFor(()=>run("document.getElementById('content').hidden"),'return to grid')
   const left=()=>Math.min(...win.contentView.children.filter(v=>v.webContents).map(v=>v.getBounds().x))
@@ -115,4 +118,5 @@ async function test(){
 setTimeout(()=>{console.error('Desktop QA timeout');app.exit(1)},60000).unref()
 require('./main.js')
 test().catch(e=>{console.error(e.message);app.exit(1)})
+
 

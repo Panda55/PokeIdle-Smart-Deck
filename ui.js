@@ -102,15 +102,44 @@ overview.innerHTML=`<h2>Rendimento das quatro contas</h2>
 <div id="farmMetrics"></div><div id="farmRows"></div>
 <p id="farmCoverage"></p><small>Os totais somam as sessões disponíveis. Cada conta começa do zero quando a tela do jogo é recarregada. O ritmo usa até 5 minutos de combate.</small>`
 farmPanel.prepend(overview)
-const ranking=document.createElement('pre')
+const ranking=document.createElement('section')
+ranking.id='huntRanking'
+ranking.innerHTML=`<h2>Melhores Hunts</h2><p id="rankCaption"></p>
+<div class="bar" role="group" aria-label="Ordenar medições">
+<button id="rankXP" aria-pressed="true">XP por hora</button>
+<button id="rankKills" aria-pressed="false">Abates por hora</button></div>
+<ol id="rankList"></ol><p id="rankEmpty">Aguardando medições.</p>`
 farmPanel.append(ranking)
+let rankBy='xp',rankSeq=0,rankRows=[],rankKey=''
+function drawRanking(){
+  const key=JSON.stringify([idx(),prefs.names[idx()],rankBy,rankRows.map(r=>[r.name,r.level,r.xp,r.kills])])
+  if(key===rankKey)return
+  rankKey=key
+  $('rankCaption').textContent=prefs.names[idx()]+' · Últimos 30 min · até 5 mapas medidos'
+  $('rankXP').setAttribute('aria-pressed',String(rankBy==='xp'))
+  $('rankKills').setAttribute('aria-pressed',String(rankBy==='kills'))
+  $('rankEmpty').hidden=rankRows.length>0
+  const sorted=[...rankRows].sort((a,b)=>b[rankBy]-a[rankBy]).slice(0,5)
+  $('rankList').replaceChildren(...sorted.map((r,n)=>{
+    const li=document.createElement('li'),title=document.createElement('strong'),details=document.createElement('span')
+    title.textContent=(n+1)+' · '+r.name+' Nv '+r.level
+    details.textContent=r.xp.toLocaleString('pt-BR')+' XP/h · '+r.kills.toLocaleString('pt-BR')+' abates/h · '+(3600/r.kills).toFixed(1)+' s/abate'
+    li.append(title,details)
+    return li
+  }))
+}
+$('rankXP').onclick=()=>{rankBy='xp';drawRanking()}
+$('rankKills').onclick=()=>{rankBy='kills';drawRanking()}
+$('account').addEventListener('change',()=>{rankSeq++;rankRows=[];drawRanking()})
 async function readRanking(i){
+  const seq=++rankSeq
   try{
     const rows=await deck.strategy(i,'ranking')
-    if(i!==idx()||destination!=='stats')return
-    ranking.textContent='Hunts medidas · últimas leituras em 30 min · '+prefs.names[i]+'\n'+
-      (rows.length?rows.map((r,n)=>(n+1)+'. '+r.name+' Nv '+r.level+' · '+r.xp.toLocaleString('pt-BR')+' XP/h · '+r.kills+' abates/h').join('\n'):'Aguardando medições.')
-  }catch{if(i===idx())ranking.textContent='Histórico indisponível'}
+    if(seq!==rankSeq||i!==idx()||destination!=='stats')return
+    rankRows=rows.filter(r=>r.kills>0&&Number.isFinite(r.xp))
+    $('rankEmpty').textContent='Aguardando medições. Mantenha uma Hunt por ao menos 60 segundos e 3 abates.'
+    drawRanking()
+  }catch{if(seq===rankSeq&&i===idx()){rankRows=[];drawRanking();$('rankEmpty').textContent='Histórico indisponível'}}
 }
 farmTitle.textContent='Detalhes da conta selecionada'
 function updateLabel(node,value){
@@ -630,6 +659,7 @@ deck.edition().then(edition=>{
   $('rule').onchange()
   for(const name of ['arm','cancel','ruleState'])$(name).hidden=true
 })
+
 
 
 
