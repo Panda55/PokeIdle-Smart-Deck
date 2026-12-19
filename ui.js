@@ -278,10 +278,68 @@ $('settings').append(planPanel)
 $('usageRefresh').onclick=displayUsage
 $('perfMode').onchange=()=>{visualPrefs.performance=$('perfMode').value;saveVisual()}
 syncVisual()
+const supplies=document.createElement('article')
+supplies.innerHTML=`<h2>Reposição automática · loja NPC</h2>
+<p>Meta de 20.000 Ultra Balls e até 9.000 unidades da poção escolhida. Prioridade para Ultra Balls. Só usa Coins. Válida por 12 h ou até pausar tudo ou recarregar a conta.</p>
+<div class="bar"><button id="stockRead">Consultar loja sem comprar</button><select id="stockPotion" aria-label="Poção da loja"><option value="">Escolha a poção</option></select></div>
+<div class="bar"><label>Orçamento total em Coins <input type="number" min="1" id="stockMax"></label><label>Saldo a preservar <input type="number" min="0" id="stockKeep" value="0"></label></div>
+<p id="stockPreview"></p><div class="bar"><button id="stockOn" disabled>Autorizar compras</button><button id="stockOff">Desativar reposição</button></div>
+<p id="stockStatus" role="status"></p>`
+$('actions').after(supplies)
+let stockQuote=null,stockSeq=0
+function stockReset(){
+  stockQuote=null
+  $('stockOn').disabled=true
+  $('stockPotion').replaceChildren(new Option('Escolha a poção',''))
+  $('stockPreview').textContent=''
+}
+function stockPlan(){
+  const q=stockQuote,p=q?.potions.find(x=>x.id===$('stockPotion').value)
+  const limit=$('stockMax').valueAsNumber,reserve=$('stockKeep').valueAsNumber
+  const valid=p&&Number.isSafeInteger(limit)&&limit>0&&Number.isSafeInteger(reserve)&&reserve>=0
+  $('stockOn').disabled=!valid
+  if(!q)return
+  let free=valid?Math.max(0,Math.min(q.gold-reserve,limit)):0
+  const line=(x,target)=>{
+    const qty=Math.max(0,Math.min(target-x.stock,Math.floor(free/x.price)))
+    free-=qty*x.price
+    return x.name+' · estoque '+x.stock+' · '+x.price+' Coins/un.'+(valid?' · comprar até '+qty:'')
+  }
+  $('stockPreview').textContent='Saldo '+q.gold.toLocaleString('pt-BR')+' Coins · '+line(q.ball,20000)+(p?' · '+line(p,9000):'')
+  return {item:p?.id,limit,reserve,quoteAt:q.at}
+}
+for(const id of ['stockPotion','stockMax','stockKeep'])$(id).oninput=stockPlan
+async function supplyRequest(action){
+  const i=idx(),seq=++stockSeq
+  let params={}
+  if(action==='supplyOn'){
+    params=stockPlan()
+    if(!params||$('stockOn').disabled||!confirm(prefs.names[i]+' · '+$('stockPreview').textContent+'\nAutorizar reposições por 12 h até gastar '+params.limit.toLocaleString('pt-BR')+' Coins no total, preservando '+params.reserve.toLocaleString('pt-BR')+' Coins? Inclui saldo ganho depois.'))return
+  }
+  if(action!=='supplyStatus')stockReset()
+  try{
+    const x=await deck.strategy(i,action,params)
+    if(i!==idx()||seq!==stockSeq)return
+    if(action==='supplyRead'){
+      stockQuote=x
+      for(const p of x.potions)$('stockPotion').add(new Option(p.name,p.id))
+      stockPlan()
+      $('stockStatus').textContent='Preços válidos por 2 minutos. Nenhum pedido enviado.'
+    }else $('stockStatus').textContent=x.text
+  }catch(e){if(seq===stockSeq)$('stockStatus').textContent=e.message}
+}
+$('stockRead').onclick=()=>supplyRequest('supplyRead')
+$('stockOn').onclick=()=>supplyRequest('supplyOn')
+$('stockOff').onclick=()=>supplyRequest('supplyOff')
+$('account').addEventListener('change',()=>{
+  stockReset();stockSeq++;$('stockMax').value='';$('stockKeep').value='0';$('stockStatus').textContent=''
+  if(supplies.getClientRects().length)supplyRequest('supplyStatus')
+})
+setInterval(()=>{if(!document.hidden&&!stockQuote&&supplies.getClientRects().length)supplyRequest('supplyStatus')},10000)
 const sections=document.createElement('nav')
 sections.id='sections'
 const groups=[
-  ['Captura e Hunt',[$('form'),$('actions')]],
+  ['Captura e Hunt',[$('form'),$('actions'),supplies]],
   ...Array.from(planPanel.children).map((el,i)=>[['Rotas','Shiny','Prey e Mercado','Layout'][i],[el]]),
   ['Atividade',[farmPanel,$('log').closest('article')]]
 ]
@@ -292,6 +350,7 @@ function showSection(selected){
   })
   planPanel.hidden=selected===0||selected===5
   if(!planPanel.hidden)planPanel.children[selected-1].open=true
+  if(selected===0&&page==='settings'&&!stockQuote)supplyRequest('supplyStatus')
   if(selected===2){calculateShiny();readTracker()}
   if(selected===3)refreshRule()
 }
@@ -642,6 +701,7 @@ $('stopAll').onclick=async()=>{
 
 deck.edition().then(edition=>{
   if(edition!=='monthly')return
+  supplies.hidden=true
   $('edition').textContent='Mensal'
   $('subscription').hidden=false
   $('manage').onclick=()=>deck.manage()
@@ -659,6 +719,7 @@ deck.edition().then(edition=>{
   $('rule').onchange()
   for(const name of ['arm','cancel','ruleState'])$(name).hidden=true
 })
+
 
 
 

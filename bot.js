@@ -212,7 +212,129 @@ function tracker(){
   return {session:sessionShiny(),clicks:throws,rare:beastClicks,rate:elapsed>=60000?Math.round(throws*3600000/elapsed):null,
     plan:beastPlan&&beastPlan.until>Date.now()?{...beastPlan}:null}
 }
+// NPC shop only. Never use community listings, diamonds or gems.
+let supply=null,quote=null,supplyNote='Reposição desligada',nextSupply=0
+function supplyQty(stock,target,price,balance,reserve,left){
+  if(![stock,target,price,balance,reserve,left].every(n=>Number.isSafeInteger(n)&&n>=0)||!price)return 0
+  return Math.max(0,Math.min(9999,target-stock,Math.floor(Math.min(left,balance-reserve)/price)))
+}
+function shopNumber(raw){
+  const s=String(raw??'').trim()
+  if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(s))throw Error('Valor da loja ilegível')
+  const n=Number(s.replaceAll('.',''))
+  if(!Number.isSafeInteger(n))throw Error('Valor inválido')
+  return n
+}
+function shopGold(node){
+  if(!node?.querySelector('img[alt="ouro"]')||node.querySelectorAll('img').length!==1)throw Error('Moeda não confirmada')
+  return shopNumber(node.textContent)
+}
+function shopStatus(){
+  return {on:!!supply,text:supplyNote+(supply?' · Restam '+supply.left.toLocaleString('pt-BR')+' Coins autorizadas · até '+new Date(supply.until).toLocaleTimeString('pt-BR'):'')}
+}
+function stopSupply(note){
+  supply=null;quote=null;supplyNote=note
+  return shopStatus()
+}
+function npcShop(fn){
+  if(busy||armed||find('#modal:not(.hidden),#confirmar:not(.hidden),[role="dialog"]'))throw Error('Feche os diálogos e aguarde a Hunt ou regra terminar.')
+  const open=find('button[data-modal="market"]')
+  if(!open||open.disabled)throw Error('Abra o menu com o botão do Market.')
+  open.click()
+  const box=find('#modal .modal-caixa[data-modal="market"]')
+  if(!box)throw Error('A loja NPC não abriu.')
+  try{
+    const buy=find('#mk-modos [data-aba="compra"]',box)
+    if(!buy)throw Error('Aba de compras não encontrada')
+    if(!buy.classList.contains('on'))buy.click()
+    const category=cat=>{
+      const host=find('#mk-corpo[data-aba="compra"]',box)
+      if(!host)throw Error('Compra NPC indisponível')
+      if(host.dataset.tela!=='compra:'+cat){
+        const tabs=host.querySelectorAll('.mk-lado button.mk-cat')
+        tabs[cat==='bolas'?0:1]?.click()
+      }
+      if(host.dataset.tela!=='compra:'+cat)throw Error('Categoria não confirmada')
+      return [...host.querySelectorAll('.mk-vitrine .mk-pal[data-chave]')].filter(visible).map(card=>{
+        const id=card.dataset.chave,name=card.querySelector('.mk-nome')?.textContent.trim()
+        if(!name||!(cat==='bolas'?/^b\d+$/:/^i\d+$/).test(id))throw Error('Item desconhecido')
+        const price=shopGold(card.querySelector('.mk-pal-preco .mk-moeda'))
+        if(!price)throw Error('Preço inválido')
+        return {id,name,price,stock:shopNumber(card.querySelector('.mk-tem')?.dataset.tem),card}
+      })
+    }
+    return fn(category,()=>shopNumber(document.getElementById('tr-gold')?.textContent))
+  }finally{
+    if(box.isConnected&&box.dataset.modal==='market')find('#modal-fechar')?.click()
+  }
+}
+function supplyAction(action,data){
+  if(action==='supplyStatus')return shopStatus()
+  if(action==='supplyOff')return stopSupply('Reposição cancelada')
+  if(supply)throw Error('Desative a reposição antes de alterar.')
+  if(action==='supplyRead'){
+    quote=null
+    return npcShop((list,gold)=>{
+      const clean=({id,name,price,stock})=>({id,name,price,stock})
+      const balls=list('bolas').filter(x=>norm(x.name)==='ultra ball')
+      if(balls.length!==1)throw Error('Ultra Ball não identificada')
+      const potions=list('potions').map(clean)
+      if(!potions.length)throw Error('Nenhuma poção disponível')
+      quote={at:Date.now(),ball:clean(balls[0]),potions,gold:gold()}
+      return quote
+    })
+  }
+  if(paused||busy||armed||typeof previewOnly!=='undefined'&&previewOnly)throw Error('Conta pausada, ocupada ou em modo de leitura.')
+  const potion=quote?.potions.find(p=>p.id===data.item)
+  if(!potion||Date.now()-quote.at>120000||quote.at!==data.quoteAt)throw Error('Atualize os preços da loja.')
+  if(!Number.isSafeInteger(data.limit)||data.limit<=0||!Number.isSafeInteger(data.reserve)||data.reserve<0)throw Error('Confira orçamento e reserva')
+  supply={items:[quote.ball,potion],left:data.limit,reserve:data.reserve,until:Date.now()+43200000,index:0}
+  quote=null;nextSupply=0;supplyNote='Reposição ativada'
+  return shopStatus()
+}
+function supplyTick(){
+  const p=supply,now=Date.now()
+  if(!p)return
+  if(now>=p.until){stopSupply('Reposição expirada');return}
+  if(now<nextSupply||paused||armed||busy||find('#modal:not(.hidden),#confirmar:not(.hidden),[role="dialog"]'))return
+  nextSupply=now+60000
+  try{
+    npcShop((list,gold)=>{
+      for(let step=0;step<2;step++){
+        const i=(p.index+step)%2,expected=p.items[i],target=i?9000:20000
+        const matches=list(i?'potions':'bolas').filter(x=>x.id===expected.id)
+        const x=matches[0]
+        if(matches.length!==1||x.name!==expected.name||x.price!==expected.price)throw Error('Preço ou item mudou. Refaça a leitura.')
+        if(p.pending?.id===x.id){
+          if(x.stock<=p.pending.before)throw Error('Estoque não aumentou. Confira a última compra.')
+          p.pending=null
+        }
+        const qty=supplyQty(x.stock,target,x.price,gold(),p.reserve,p.left)
+        if(!qty)continue
+        const input=find('.mk-qtd input[type="number"]',x.card),button=find('button.mk-pal-comprar',x.card)
+        if(!input||!button||qty>shopNumber(input.max))throw Error('Quantidade indisponível')
+        input.value=String(qty)
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+        const cost=x.price*qty
+        if(supply!==p||paused||busy||armed||!button.isConnected||button.disabled||input.valueAsNumber!==qty||
+           shopGold(button.querySelector('.mk-moeda'))!==cost||shopNumber(x.card.querySelector('.mk-tem').dataset.tem)!==x.stock||
+           gold()-cost<p.reserve||find('#confirmar:not(.hidden)'))throw Error('Compra não validada')
+        p.left-=cost
+        p.pending={id:x.id,before:x.stock}
+        p.index=i
+        supplyNote='Pedido enviado · '+qty+' × '+x.name+' · '+cost.toLocaleString('pt-BR')+' Coins'
+        log(supplyNote)
+        button.click()
+        nextSupply=now+15000
+        return
+      }
+      if(p.left<Math.min(...p.items.map(x=>x.price)))stopSupply('Orçamento esgotado')
+      else supplyNote='Estoque atendido ou saldo livre insuficiente'
+    })
+  }catch(e){stopSupply('Reposição interrompida · '+e.message);log(supplyNote)}
+}
 host.strategy=(action,data)=>{
+  if(['supplyRead','supplyOn','supplyOff','supplyStatus'].includes(action))return supplyAction(action,data)
   if(action==='tracker')return tracker()
   if(action==='beastOff'){beastPlan=null;return tracker()}
   if(action==='beastPlan'){
@@ -656,7 +778,7 @@ function captureReason(){
 let paused=false
 try{paused=localStorage.getItem('smartdeck:paused')==='true'}catch{}
 function pause(value){
-  if(value)beastPlan=null
+  if(value){beastPlan=null;stopSupply('Reposição pausada')}
   paused=value
   $('stop').dataset.paused=String(value)
   try{localStorage.setItem('smartdeck:paused',String(value))}catch{}
@@ -690,6 +812,7 @@ function tick(){
     }
     if(!paused&&!busy&&armed)ruleTick()
     else tryCatch()
+    if(supply)supplyTick()
     sample()
     const captureOn=catching()&&!busy&&!armed
     host.dataset.farmSnapshot=JSON.stringify({...sessionTotals,hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyClicks,beastClicks,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
@@ -701,8 +824,9 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 33 carregado')
+log('Smart Deck 1.5 beta 34 carregado')
 })();
+
 
 
 

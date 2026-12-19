@@ -79,8 +79,10 @@ app.whenReady().then(async()=>{
   const {invokeRule}=require('./rule-bridge')
   const wc=windows[0].webContents
   const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
-  const instrumented=script.replace('setInterval(tick,1250)','window.farmTest={roll:preyTick,fire:throwProtected};setInterval(tick,1250)')
+  const instrumented=script.replace('setInterval(tick,1250)','window.farmTest={restock:supplyTick,roll:preyTick,fire:throwProtected};setInterval(tick,1250)')
   await wc.executeJavaScript('(()=>{'+instrumented+'\n})()')
+  const stocked=await wc.executeJavaScript('('+testSupplies.toString()+')()')
+  assert.deepEqual(stocked,[0,20000,9000,50,2])
   const protection=await wc.executeJavaScript('('+testFarm.toString()+')()')
   assert.deepEqual(protection,[true,0,1,2000000,1,false,1000,12.5,'Ultra','Beast','Ultra',false])
   // Exercise reward collection, full log redraw and adaptive selection without network.
@@ -311,3 +313,36 @@ function testFarm(){
 }
 
 
+
+
+function testSupplies(){
+  const original=Date.now
+  let now=original(),orders=0,gold=350
+  const stock=[19900,8990]
+  const zone=document.createElement('section')
+  zone.innerHTML='<button data-modal="market">NPC</button><span id="tr-gold">350</span><div id="modal" hidden><div class="modal-caixa" data-modal="market"><button id="modal-fechar">X</button><div id="mk-modos"><button data-aba="compra" class="on">Comprar</button></div><div id="mk-corpo" data-aba="compra"></div></div></div>'
+  document.body.append(zone)
+  const q=s=>zone.querySelector(s)
+  function render(i){
+    const host=q('#mk-corpo'),price=i?10:2
+    const money=n=>'<span class="mk-moeda"><img alt="ouro">'+n+'</span>'
+    host.dataset.tela=i?'compra:potions':'compra:bolas'
+    host.innerHTML='<div class="mk-lado"><button class="mk-cat">B</button><button class="mk-cat">P</button></div><div class="mk-vitrine"><div class="mk-pal" data-chave="'+(i?'i2':'b1')+'"><b class="mk-nome">'+(i?'Potion':'Ultra Ball')+'</b><div class="mk-pal-preco">'+money(price)+'</div><span class="mk-tem" data-tem="'+stock[i]+'"></span><div class="mk-qtd"><input type="number" max="9999"></div><button class="mk-pal-comprar">Comprar</button></div></div>'
+    host.querySelectorAll('.mk-cat').forEach((el,j)=>el.onclick=()=>render(j))
+    q('input').oninput=()=>q('.mk-pal-comprar').innerHTML=money(price*q('input').valueAsNumber)
+    q('.mk-pal-comprar').onclick=()=>{
+      const n=q('input').valueAsNumber
+      stock[i]+=n;orders++;gold-=n*price;q('#tr-gold').textContent=gold
+    }
+  }
+  q('button').onclick=()=>{q('#modal').hidden=false;render(0)}
+  q('#modal-fechar').onclick=()=>q('#modal').hidden=true
+  const api=document.getElementById('psb08').strategy
+  try{
+    Date.now=()=>now
+    const quote=api('supplyRead'),before=orders
+    api('supplyOn',{item:'i2',quoteAt:quote.at,limit:300,reserve:50})
+    for(let i=0;i<3;i++){window.farmTest.restock();now+=60000}
+    return [before,...stock,gold,orders]
+  }finally{api('supplyOff');Date.now=original;zone.remove()}
+}

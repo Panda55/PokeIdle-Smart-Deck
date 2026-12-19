@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.33 · Windows x64
+# Smart Deck 1.5.0-beta.34 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Beta 34
+
+Em Farm Automático, Captura e Hunt, consulte a loja NPC, selecione a poção e informe orçamento e saldo mínimo. A reposição por perfil prioriza Ultra Balls até 20.000 e a poção até 9.000, por até 12 horas. Interrompe após mudança de preço ou estoque sem aumento confirmado. Usa apenas Coins do jogo na edição beta.
 
 ## Beta 33
 
