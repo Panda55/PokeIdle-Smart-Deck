@@ -31,3 +31,24 @@ function assess(h,x,now){
   return 'Operacional'
 }
 module.exports={checkPage,assess}
+
+
+// Back off only after a real reload. A cancelled recheck is not a failure.
+function registerReload(h,now){
+  h.stableSince=null
+  h.reloads=Math.min(4,(h.reloads||0)+1)
+  const delay=Math.min(600000,90000*2**(h.reloads-1))
+  h.retry=now+delay
+  return delay
+}
+function recordHeartbeat(h,now){
+  if(h.state!=='Operacional'){h.stableSince=null;return}
+  h.stableSince??=now
+  if(now-h.stableSince>=60000){h.retry=0;h.reloads=0}
+}
+function recoveryCurrent(h,generation,wc,quitting,trusted){
+  if(quitting||wc.isDestroyed()||generation!==h.generation)return false
+  const url=wc.getURL()
+  return !url||trusted(url)
+}
+Object.assign(module.exports,{registerReload,recordHeartbeat,recoveryCurrent})

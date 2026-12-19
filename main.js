@@ -1,4 +1,4 @@
-const {checkPage,assess}=require('./monitor')
+const {checkPage,assess,registerReload,recordHeartbeat,recoveryCurrent}=require('./monitor')
 const {app,BrowserWindow,WebContentsView,Tray,Menu,nativeImage,powerSaveBlocker,powerMonitor,ipcMain,shell}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const metadata=require('./package.json')
@@ -227,7 +227,7 @@ v.webContents.session.setPermissionCheckHandler(()=>false)
 v.webContents.session.on('will-download',event=>event.preventDefault())
 health.push({state:'Carregando',last:0,fail:0,retry:0,generation:0});win.contentView.addChildView(v);guard(v.webContents);v.webContents.on('did-start-navigation',(_e,_u,inPlace,main)=>{
   if(main&&!inPlace){
-    const h=health[i];h.generation++;h.loadingSince=Date.now();h.loadFailed=false;h.fail=0
+    const h=health[i];h.generation++;h.stableSince=null;h.loadingSince=Date.now();h.loadFailed=false;h.fail=0
   }
 })
 v.webContents.on('did-stop-loading',()=>void inject(v.webContents))
@@ -308,7 +308,7 @@ function recover(i){
   if(quitting||wc.isDestroyed()||pending.has(i)||Date.now()<h.retry)return
   if(wc.getURL()&&!trusted(wc.getURL()))return
   const generation=h.generation
-  h.retry=Date.now()+90000
+  h.stableSince=null
   pending.add(i)
   note(h,h.state)
   h.state='Verificando reconexão'
@@ -318,6 +318,7 @@ function recover(i){
       if(wc.getURL()&&!trusted(wc.getURL()))return
       if(!wc.isCrashed()&&!wc.isLoadingMainFrame()){
         const x=await checkPage(wc,3000).catch(()=>null)
+        if(!recoveryCurrent(h,generation,wc,quitting,trusted))return
         if(x){
           try{
             const state=assess(h,x,Date.now())
@@ -327,11 +328,15 @@ function recover(i){
           }catch{}
         }
       }
-      if(quitting||wc.isDestroyed()||generation!==h.generation||(wc.getURL()&&!trusted(wc.getURL())))return
+      if(!recoveryCurrent(h,generation,wc,quitting,trusted))return
       h.state='Reabrindo jogo'
       h.fail=0
-      note(h,'Reconexão automática')
-      wc.loadURL(url).catch(()=>{h.state='Falha ao reconectar';h.loadFailed=true})
+      const delay=registerReload(h,Date.now())
+      note(h,'Reconexão automática · intervalo '+delay/1000+' s')
+      wc.loadURL(url).catch(error=>{
+        if(error?.code==='ERR_ABORTED'||h.generation>generation+1||quitting||wc.isDestroyed())return
+        h.state='Falha ao reconectar';h.loadFailed=true
+      })
     }finally{pending.delete(i)}
   },3000+i*1600)
 }
@@ -339,7 +344,11 @@ async function watch(i){
   const h=health[i],wc=views[i].webContents
   if(quitting||wc.isDestroyed()||pending.has(i)||h.checking)return
   if(!trusted(wc.getURL())&&wc.getURL()){h.state='Login / navegação';return}
-  if(wc.isCrashed()||h.loadFailed){recover(i);return}
+  if(wc.isCrashed()||h.loadFailed){
+    h.stableSince=null
+    if(h.retry>Date.now())h.state='Nova tentativa em '+Math.ceil((h.retry-Date.now())/1000)+' s'
+    recover(i);return
+  }
   if(wc.isLoadingMainFrame()){
     h.loadingSince??=Date.now()
     if(Date.now()-h.loadingSince>90000&&h.seenGame){h.state='Carregamento travado';recover(i)}
@@ -359,14 +368,17 @@ async function watch(i){
     }
     syncRate(views[i],i)
     h.state=assess(h,x,Date.now())
+    recordHeartbeat(h,Date.now())
     h.last=x.beat
     h.fail=0
   }catch(e){
     if(generation!==h.generation||quitting)return
+    h.stableSince=null
     h.state=['Tela vazia','Automação sem resposta'].includes(e.message)?e.message:'Sem resposta'
     if(++h.fail>=3)recover(i)
   }finally{h.checking=false}
 }
+
 
 
 

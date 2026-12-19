@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.32 · Windows x64
+# Smart Deck 1.5.0-beta.33 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Beta 33
+
+Reconexão independente por conta com intervalos progressivos de 90 segundos a 10 minutos e proteção contra navegação desatualizada.
 
 ## Beta 32
 

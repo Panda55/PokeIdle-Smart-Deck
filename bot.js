@@ -701,7 +701,7 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 32 carregado')
+log('Smart Deck 1.5 beta 33 carregado')
 })();
 
 
