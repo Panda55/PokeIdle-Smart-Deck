@@ -150,7 +150,7 @@ function matchup(moves,types){
       strong.split(' ').includes(t)?2:weak.split(' ').includes(t) ? .5 : 1),1)
   }))
 }
-function huntTrials(rows,base,player,live,moves=[],panel=[]){
+function huntTrials(rows,base,player,live,moves=[],panel=[],memory=new Map(),now=Date.now()){
   const reward=n=>n<=150?Math.floor(6*n*n/10)+8:Math.round(13500*(n/150)**1.25)
   const key=r=>[r.region,r.name.toLowerCase(),r.level].join('|')
   const counts=new Map(), forecasts=new Map()
@@ -180,7 +180,16 @@ function huntTrials(rows,base,player,live,moves=[],panel=[]){
     const estimate=Math.round(live.perKill*reward(r.level)/reward(base.level)*3600/seconds)
     picks.push({...r,estimate,source:anchor?.seconds>0&&anchor.seconds<rate?'local + /hunt':'local',seconds,kph:Math.round(3600/seconds),perKill:Math.round(live.perKill*reward(r.level)/reward(base.level))})
   }
-  return picks.sort((a,b)=>Number(b.source==='/hunt')-Number(a.source==='/hunt')||
+  // Only use measurements for candidates already approved by the map filters.
+  const eligible=picks.filter(r=>{
+    const sample=memory.get(JSON.stringify([r.region,r.slug,r.level,player]))
+    if(!sample||sample.at>now||now-sample.at>900000||!(sample.xp>0&&sample.kills>0))return true
+    if(sample.xp<=live.xp)return false
+    Object.assign(r,{estimate:sample.xp,kph:sample.kills,seconds:3600/sample.kills,
+      perKill:Math.round(sample.xp/sample.kills),source:'medido',observed:sample.kills})
+    return true
+  })
+  return eligible.sort((a,b)=>Number(b.source==='medido')-Number(a.source==='medido')||Number(b.source==='/hunt')-Number(a.source==='/hunt')||
     b.estimate-a.estimate||b.kph-a.kph||a.seconds-b.seconds).slice(0,3)
 }
 if(typeof module!=='undefined')module.exports.huntTrials=huntTrials
@@ -219,4 +228,5 @@ function farmTotals(accounts){
   return totals
 }
 if(typeof module!=='undefined')module.exports.farmTotals=farmTotals
+
 

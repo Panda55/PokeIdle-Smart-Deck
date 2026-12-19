@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.30 · Windows x64
+# Smart Deck 1.5.0-beta.31 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Beta 31
+
+A Hunt prioriza mapas com ganho de XP/h medido e evita repetir resultados inferiores por 15 minutos no mesmo nível.
 
 ## Orçamento e ranking na beta 30
 

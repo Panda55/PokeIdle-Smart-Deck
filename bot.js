@@ -100,11 +100,11 @@ function xp(s){const m=norm(s).match(/^([\d.,]+)\s*(bi|mi|mil|k|m|b)?$/);return 
 const fmt=n=>n.toLocaleString('pt-BR')+' XP/h';
 // Count newly inserted battle lines only. Never retain chat or log content.
 let meter,observer,progress={}
-const history=new Map()
+const history=new Map(),huntMemory=new Map()
 const sessionTotals={sessionXP:0,sessionTrainer:0,sessionKills:0}
 function measure(){
   const node=document.getElementById('hud-log'),hunt=current(),owner=playerInfo().name
-  if(meter&&meter.owner!==owner){history.clear();trial=null}
+  if(meter&&meter.owner!==owner){history.clear();huntMemory.clear();trial=null}
 
   if(meter?.node===node&&meter?.hunt===hunt&&meter.owner===owner)return
   observer?.disconnect()
@@ -459,7 +459,7 @@ async function smartHunt(g,go){
   const player=playerInfo(),live=sample()
   const note=text=>{$('best').textContent=(player.name||'Auto Hunt')+' · '+text}
   if(!player.name||!player.level||!level(current())){note('Aguardando Pokémon e hunt');return}
-  if(trial&&(!same(trial.here,current())||Date.now()-trial.started>1800000))trial=null
+  if(trial&&(trial.level!==player.level||!same(trial.here,current())||Date.now()-trial.started>(trial.empty?900000:1800000)))trial=null
   if(!go){note(trial?.summary||'Ative a busca para testar mapas automaticamente');return}
   if(!trial){
     if(!live||!live.xp){
@@ -478,12 +478,18 @@ async function smartHunt(g,go){
     const matches=rows.filter(r=>same(r,current()))
     if(playerInfo().name!==player.name||matches.length!==1||!same(live,current()))throw Error('Mapa atual não identificado com segurança')
     const here=matches[0]
-    const queue=huntTrials(rows,here,player.level,live,moves,panel)
-    if(!queue.length)throw Error('Sem alternativas liberadas nesta faixa de nível. Confira os filtros do mapa.')
-    trial={here,queue,scores:new Map(),started:Date.now()}
+    const queue=huntTrials(rows,here,player.level,live,moves,panel,huntMemory)
+    if(!queue.length){note('Sem nova candidata nesta faixa. Mantendo a hunt atual.');trial={here,queue,scores:new Map(),level:player.level,started:Date.now(),empty:true};return}
+    trial={here,queue,scores:new Map(),level:player.level,started:Date.now()}
   }
   const t=trial
   if(!live&&progress.seconds<60){note('Medindo '+t.here.name);return}
+  if(live?.xp>0&&live.kills>0){
+    const key=JSON.stringify([t.here.region,t.here.slug,t.here.level,player.level])
+    huntMemory.delete(key)
+    huntMemory.set(key,{xp:live.xp,kills:live.kills,at:Date.now()})
+    if(huntMemory.size>64)huntMemory.delete(huntMemory.keys().next().value)
+  }
   t.scores.set(t.here.slug,{...t.here,xp:live?.xp||0,kills:live?.kills||0})
   const best=[...t.scores.values()].sort((a,b)=>b.xp-a.xp||b.kills-a.kills)[0]
   if(!best?.xp){note('Aguardando novos abates');return}
@@ -695,8 +701,9 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 30 carregado')
+log('Smart Deck 1.5 beta 31 carregado')
 })();
+
 
 
 
