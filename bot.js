@@ -333,7 +333,99 @@ function supplyTick(){
     })
   }catch(e){stopSupply('Reposição interrompida · '+e.message);log(supplyNote)}
 }
+let pvpEnabled=false,pvpNext=0,pvpPending=0,pvpOwned=null,pvpNote='Desligado',pvpClicks=0
+const pvpBox=()=>find('#modal .modal-caixa[data-modal="pvp"]')
+function releasePvp(){
+  const own=pvpOwned
+  pvpOwned=null
+  if(own&&own===pvpBox()&&own.querySelector('.pvp-aba.on[data-aba="ranqueado"]'))find('#modal-fechar')?.click()
+}
+function pvpControl(action){
+  if(action==='pvpOff'){
+    pvpEnabled=false
+    pvpNote='Desligado'
+    releasePvp()
+  }
+  if(action==='pvpOn'&&!pvpEnabled){
+    if(paused)throw Error('Retome a conta antes de ativar o PvP.')
+    pvpEnabled=true
+    pvpNext=0
+    pvpNote='Verificando fila'
+  }
+  return {enabled:pvpEnabled,text:pvpNote,clicks:pvpClicks}
+}
+function rankedTick(){
+  if(!pvpEnabled||paused||busy||armed)return
+  const now=Date.now()
+  if(now<pvpNext)return
+  pvpNext=now+1200
+  if(find('#pvp-fila-pill:not(.hidden),#gwr:not(.hidden),#pvp-mini:not(.hidden),#pvp-tick:not(.hidden)')){
+    pvpPending=0
+    pvpNote='Em fila ou partida'
+    releasePvp()
+    return
+  }
+  if(find('#confirmar:not(.hidden),input[type="password"]'))return
+  let box=pvpBox()
+  if(pvpOwned&&pvpOwned!==box){
+    pvpOwned=null
+    pvpNext=now+15000
+    pvpNote='Painel fechado · aguardando'
+    return
+  }
+  if(!box){
+    if(find('#modal:not(.hidden),[role="dialog"]')){pvpNote='Aguardando outro painel';return}
+    const open=find('button[data-modal="pvp"]')
+    if(!open||open.disabled){pvpNote='Aguardando menu PvP';pvpNext=now+10000;return}
+    pvpNext=now+10000
+    open.click()
+    box=pvpBox()
+    if(!box){pvpNote='Aguardando painel PvP';return}
+    pvpOwned=box
+    const rank=find('button.pvp-aba[data-aba="ranqueado"]',box)
+    if(rank&&!rank.classList.contains('on')&&!rank.disabled)rank.click()
+    pvpNext=now+1500
+    pvpNote='Consultando ranqueado'
+    return
+  }
+  if(!find('button.pvp-aba.on[data-aba="ranqueado"]',box)){
+    pvpOwned=null
+    pvpNote='Aguardando aba Ranqueado'
+    return
+  }
+  const panel=find('#pvp-painel-ranqueado',box)
+  const buttons=panel?[...panel.querySelectorAll('button#pvp-fila-bt.pvp-btn-fila')].filter(visible):[]
+  const bt=buttons[0]
+  if(buttons.length!==1){pvpNote='Aguardando dados da fila';return}
+  if(panel.querySelector('#pvp-auto-fila')?.checked){pvpControl('pvpOff');pvpNote='Fila do jogo já ativa';return}
+  if(bt.classList.contains('cancelar')||bt.closest('.buscando')||panel.querySelector('.pvp-fila-estado')||/cancel|sair|leave/.test(norm(bt.textContent))){
+    pvpPending=0
+    pvpNote='Na fila'
+    releasePvp()
+    return
+  }
+  const reason=bt.dataset.motivo
+  if(reason==='nivel'||reason==='time'){
+    pvpControl('pvpOff')
+    pvpNote=reason==='nivel'?'Nível insuficiente':'Configure a equipe PvP'
+    return
+  }
+  if(reason==='espera'){pvpPending=0;pvpNote='Aguardando intervalo do jogo';return}
+  if(pvpPending){
+    if(now-pvpPending>30000){pvpControl('pvpOff');pvpNote='Entrada sem confirmação. Confira o jogo.'}
+    return
+  }
+  if(reason!==''||bt.disabled||bt.getAttribute('aria-disabled')==='true'||!bt.textContent.trim()||!bt.closest('.pvp-fila-bloco')){
+    pvpNote='Aguardando liberação do botão'
+    return
+  }
+  pvpPending=now
+  pvpNote='Entrada solicitada'
+  pvpClicks++
+  bt.click()
+}
 host.strategy=(action,data)=>{
+  if(['pvpOn','pvpOff','pvpState'].includes(action))return pvpControl(action)
   if(['supplyRead','supplyOn','supplyOff','supplyStatus'].includes(action))return supplyAction(action,data)
   if(action==='tracker')return tracker()
   if(action==='beastOff'){beastPlan=null;return tracker()}
@@ -778,7 +870,7 @@ function captureReason(){
 let paused=false
 try{paused=localStorage.getItem('smartdeck:paused')==='true'}catch{}
 function pause(value){
-  if(value){beastPlan=null;stopSupply('Reposição pausada')}
+  if(value){pvpControl('pvpOff');beastPlan=null;stopSupply('Reposição pausada')}
   paused=value
   $('stop').dataset.paused=String(value)
   try{localStorage.setItem('smartdeck:paused',String(value))}catch{}
@@ -813,6 +905,7 @@ function tick(){
     if(!paused&&!busy&&armed)ruleTick()
     else tryCatch()
     if(supply)supplyTick()
+    if(pvpEnabled)try{rankedTick()}catch{pvpEnabled=false;pvpNote='Verifique a tela PvP'}
     sample()
     const captureOn=catching()&&!busy&&!armed
     host.dataset.farmSnapshot=JSON.stringify({...sessionTotals,hunt:current(),hunting:hunting(),recommendation:$('best').textContent,active,busy,captureOn,lastThrow,targets:target?.querySelectorAll("button.caido[data-slot]").length||0,reason:captureReason(),...progress,captureClicks:throws,shinyClicks,beastClicks,shinyAnnouncements:shinies,confirmedTrips:changes,observedAt:Date.now()})
@@ -824,8 +917,9 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 34 carregado')
+log('Smart Deck 1.5 beta 35 carregado')
 })();
+
 
 
 

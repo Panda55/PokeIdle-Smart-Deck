@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.34 · Windows x64
+# Smart Deck 1.5.0-beta.35 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Beta 35
+
+Em Farm Automático → Captura e Hunt, ative Auto PvP por conta. O Deck usa o botão normal do Ranqueado, respeita a espera do jogo e não altera o controle VIP. Desativar impede novas entradas sem cancelar a fila atual. Pausar tudo ou recarregar desliga o recurso.
 
 ## Beta 34
 

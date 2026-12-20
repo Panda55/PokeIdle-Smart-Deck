@@ -79,8 +79,10 @@ app.whenReady().then(async()=>{
   const {invokeRule}=require('./rule-bridge')
   const wc=windows[0].webContents
   const script=['strategy.js','bot.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;')
-  const instrumented=script.replace('setInterval(tick,1250)','window.farmTest={restock:supplyTick,roll:preyTick,fire:throwProtected};setInterval(tick,1250)')
+  const instrumented=script.replace('setInterval(tick,1250)','window.farmTest={queue:rankedTick,restock:supplyTick,roll:preyTick,fire:throwProtected};setInterval(tick,1250)')
   await wc.executeJavaScript('(()=>{'+instrumented+'\n})()')
+  const pvp=await wc.executeJavaScript('('+testQueue.toString()+')()')
+  assert.deepEqual(pvp,[0,1,1,2,false,false])
   const stocked=await wc.executeJavaScript('('+testSupplies.toString()+')()')
   assert.deepEqual(stocked,[0,20000,9000,50,2])
   const protection=await wc.executeJavaScript('('+testFarm.toString()+')()')
@@ -345,4 +347,34 @@ function testSupplies(){
     for(let i=0;i<3;i++){window.farmTest.restock();now+=60000}
     return [before,...stock,gold,orders]
   }finally{api('supplyOff');Date.now=original;zone.remove()}
+}
+
+
+function testQueue(){
+  const original=Date.now,api=document.getElementById('psb08').strategy
+  let now=original(),clicks=0
+  const section=document.createElement('section')
+  section.innerHTML=`<button data-modal="pvp">PvP</button><div id="modal" hidden>
+  <div class="modal-caixa" data-modal="pvp"><button id="modal-fechar">X</button>
+  <button class="pvp-aba on" data-aba="ranqueado">Ranqueado</button>
+  <div id="pvp-painel-ranqueado"><div class="pvp-fila-bloco">
+  <button id="pvp-fila-bt" class="pvp-btn-fila" disabled data-motivo="espera">Aguarde 10s</button>
+  <input id="pvp-auto-fila" type="checkbox" disabled></div></div></div></div>`
+  document.body.append(section)
+  const q=s=>section.querySelector(s),button=q('#pvp-fila-bt')
+  q('button').onclick=()=>q('#modal').hidden=false
+  q('#modal-fechar').onclick=()=>q('#modal').hidden=true
+  button.onclick=()=>clicks++
+  const step=()=>{now+=2500;window.farmTest.queue()}
+  try{
+    Date.now=()=>now
+    api('pvpOn');step();step()
+    const result=[clicks]
+    button.disabled=false;button.dataset.motivo='';button.textContent='Procurar partida'
+    step();step();result.push(clicks)
+    button.classList.add('cancelar');step();step();step();result.push(clicks)
+    button.classList.remove('cancelar');step();step()
+    result.push(clicks,q('#pvp-auto-fila').checked,api('pvpOff').enabled)
+    return result
+  }finally{api('pvpOff');Date.now=original;section.remove()}
 }

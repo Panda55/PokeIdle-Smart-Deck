@@ -110,7 +110,7 @@ async function command(i,action,settings){const wc=account(i);if(!trusted(wc.get
 handle('deck:strategy',async(i,action,data={})=>{
   const wc=account(i)
   if(!trusted(wc.getURL()))throw Error('Abra o jogo')
-  if(!['read','plan','arm','cancel','catchOn','catchOff','supplyRead','supplyOn','supplyOff','supplyStatus','ranking','tracker','beastPlan','beastOff','dexOdds','huntStart','huntStop','ruleStatus','preview'].includes(action))throw Error('Ação inválida')
+  if(!['read','plan','arm','cancel','catchOn','catchOff','pvpOn','pvpOff','pvpState','supplyRead','supplyOn','supplyOff','supplyStatus','ranking','tracker','beastPlan','beastOff','dexOdds','huntStart','huntStop','ruleStatus','preview'].includes(action))throw Error('Ação inválida')
   const {mode,table,kind,limit,item}=data
   if(action==='plan'){
     if(!['smart','xp','shiny','outland','hybrid'].includes(mode)||typeof table!=='string'||table.length>40000)throw Error('Plano inválido')
@@ -378,6 +378,7 @@ async function watch(i){
     if(++h.fail>=3)recover(i)
   }finally{h.checking=false}
 }
+
 
 
 

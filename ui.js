@@ -336,10 +336,34 @@ $('account').addEventListener('change',()=>{
   if(supplies.getClientRects().length)supplyRequest('supplyStatus')
 })
 setInterval(()=>{if(!document.hidden&&!stockQuote&&supplies.getClientRects().length)supplyRequest('supplyStatus')},10000)
+const ranked=document.createElement('article')
+ranked.innerHTML=`<h2>Auto PvP · Ranqueado</h2>
+<p>Entra na fila da conta selecionada quando o jogo libera o botão. Desativar impede novas entradas e mantém a fila atual. Pausar tudo ou recarregar desliga o Auto PvP.</p>
+<div class="bar"><button id="pvpOn">Ativar Auto PvP</button><button id="pvpOff">Desativar</button></div>
+<p id="pvpState" role="status"></p>`
+supplies.before(ranked)
+let pvpSeq=0
+async function syncPvp(action='pvpState'){
+  const i=idx(),seq=++pvpSeq
+  try{
+    const result=await deck.strategy(i,action)
+    if(i!==idx()||seq!==pvpSeq)return
+    $('pvpOn').disabled=result.enabled
+    $('pvpOff').disabled=!result.enabled
+    updateLabel($('pvpState'),prefs.names[i]+' · '+result.text+' · Solicitações nesta sessão: '+result.clicks)
+  }catch(e){if(seq===pvpSeq)$('pvpState').textContent=e.message}
+}
+for(const action of ['pvpOn','pvpOff'])$(action).onclick=()=>syncPvp(action)
+$('account').addEventListener('change',()=>{
+  $('pvpState').textContent=''
+  $('pvpOn').disabled=$('pvpOff').disabled=false
+  syncPvp()
+})
+setInterval(()=>{if(!document.hidden&&ranked.getClientRects().length)syncPvp()},3000)
 const sections=document.createElement('nav')
 sections.id='sections'
 const groups=[
-  ['Captura e Hunt',[$('form'),$('actions'),supplies]],
+  ['Captura e Hunt',[$('form'),$('actions'),ranked,supplies]],
   ...Array.from(planPanel.children).map((el,i)=>[['Rotas','Shiny','Prey e Mercado','Layout'][i],[el]]),
   ['Atividade',[farmPanel,$('log').closest('article')]]
 ]
@@ -350,6 +374,7 @@ function showSection(selected){
   })
   planPanel.hidden=selected===0||selected===5
   if(!planPanel.hidden)planPanel.children[selected-1].open=true
+  if(selected===0&&page==='settings')syncPvp()
   if(selected===0&&page==='settings'&&!stockQuote)supplyRequest('supplyStatus')
   if(selected===2){calculateShiny();readTracker()}
   if(selected===3)refreshRule()
@@ -719,6 +744,7 @@ deck.edition().then(edition=>{
   $('rule').onchange()
   for(const name of ['arm','cancel','ruleState'])$(name).hidden=true
 })
+
 
 
 
