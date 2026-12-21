@@ -1,6 +1,10 @@
-# Smart Deck 1.5.0-beta.35 · Windows x64
+# Smart Deck 1.5.0-beta.36 · Windows x64
 
 Versão de avaliação para o canal de testes. A instalação não inclui cobrança e não dá acesso a uma assinatura. Feche a versão estável pela bandeja antes de usar as mesmas contas.
+
+## Beta 36
+
+A busca de XP compara estimativas antes de sair e faz no máximo uma viagem por ativação. Mantém o mapa se o ganho previsto não atingir 10% ou o mínimo configurado, se maior. Pare e reinicie a busca para recalcular.
 
 ## Beta 35
 

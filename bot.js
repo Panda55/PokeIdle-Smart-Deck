@@ -104,7 +104,7 @@ const history=new Map(),huntMemory=new Map()
 const sessionTotals={sessionXP:0,sessionTrainer:0,sessionKills:0}
 function measure(){
   const node=document.getElementById('hud-log'),hunt=current(),owner=playerInfo().name
-  if(meter&&meter.owner!==owner){history.clear();huntMemory.clear();trial=null}
+  if(meter&&meter.owner!==owner){history.clear();huntMemory.clear()}
 
   if(meter?.node===node&&meter?.hunt===hunt&&meter.owner===owner)return
   observer?.disconnect()
@@ -668,21 +668,33 @@ function confirmCompact(t,g){
      (t.owner&&playerInfo().name!==t.owner))throw Error('Confira a área na ficha antes de viajar')
   click(confirm,g)
 }
+function rememberHunt(row,player,live){
+  const key=JSON.stringify([row.region,row.slug,row.level,player.level])
+  huntMemory.delete(key)
+  huntMemory.set(key,{xp:live.xp,kills:live.kills,at:Date.now()})
+  if(huntMemory.size>64)huntMemory.delete(huntMemory.keys().next().value)
+}
 let trial=null
 async function smartHunt(g,go){
   const player=playerInfo(),live=sample()
   const note=text=>{$('best').textContent=(player.name||'Auto Hunt')+' · '+text}
   if(!player.name||!player.level||!level(current())){note('Aguardando Pokémon e hunt');return}
-  if(trial&&(trial.level!==player.level||!same(trial.here,current())||Date.now()-trial.started>(trial.empty?900000:1800000)))trial=null
-  if(!go){note(trial?.summary||'Ative a busca para testar mapas automaticamente');return}
-  if(!trial){
+  if(trial){
+    if(trial.owner!==player.name){note('Pokémon alterado. Reinicie a busca para recalcular.');return}
+    if(live?.xp>0&&live.kills>0&&same(trial.here,current()))rememberHunt(trial.here,player,live)
+    note(same(trial.here,current())?trial.summary:'Mapa alterado manualmente. Reinicie a busca para recalcular.')
+    return
+  }
+  if(!go){note('Inicie a busca para comparar o XP/h antes de viajar.');return}
+  {
     if(!live||!live.xp){
       note(!meter.node?'Aguardando histórico de combate':progress.seconds>=60&&progress.count<3?
         'Poucos abates registrados. Confira o log de combate.':'Medindo · '+progress.seconds+' s (mín. 60) · '+progress.count+' abates (mín. 3)')
       return
     }
     const panel=huntPanel(player),moves=moveTypes()
-    if(!find('#f-mapa'))click(await wait(()=>find('button[data-modal="mapa"]'),g),g)
+    const opened=!find('#f-mapa')
+    if(opened)click(await wait(()=>find('button[data-modal="mapa"]'),g),g)
     await wait(()=>find('#f-mapa'),g)
     const region=await locateRegion(g,live,note)
     const rows=[...document.querySelectorAll('button.ml-linha[data-slug]')]
@@ -692,30 +704,35 @@ async function smartHunt(g,go){
     const matches=rows.filter(r=>same(r,current()))
     if(playerInfo().name!==player.name||matches.length!==1||!same(live,current()))throw Error('Mapa atual não identificado com segurança')
     const here=matches[0]
-    const queue=huntTrials(rows,here,player.level,live,moves,panel,huntMemory)
-    if(!queue.length){note('Sem nova candidata nesta faixa. Mantendo a hunt atual.');trial={here,queue,scores:new Map(),level:player.level,started:Date.now(),empty:true};return}
-    trial={here,queue,scores:new Map(),level:player.level,started:Date.now()}
+    check(g)
+    const baseline=sample()
+    if(!baseline?.xp||!same(baseline,current())||playerInfo().level!==player.level){
+      note('Dados mudaram. Aguardando nova medição.')
+      return
+    }
+    rememberHunt(here,player,baseline)
+    const choices=huntTrials(rows,here,player.level,baseline,moves,panel,huntMemory)
+    const min=Math.max(10,num('gain',0,100,0))
+    const candidate=choices.find(r=>Number.isFinite(r.estimate)&&r.estimate*100>=baseline.xp*(100+min)&&r.kph>0&&r.seconds>0)
+    const base=here.name+' · '+fmt(baseline.xp)+' · '+baseline.kills+' abates/h'
+    if(!candidate){
+      const summary=base+' · Mantida. Sem ganho previsto de '+min+'% ou mais.'
+      trial={here,summary,owner:player.name}
+      note(summary)
+      log(summary)
+      if(opened)find('#modal .modal-caixa[data-modal="mapa"] #modal-fechar')?.click()
+      return
+    }
+    const gain=(candidate.estimate/baseline.xp-1)*100
+    const summary=base+' → '+candidate.name+' ≈ '+fmt(candidate.estimate)+' (+'+gain.toFixed(1)+'% · '+candidate.source+') · '+candidate.kph+' abates/h · '+candidate.seconds.toFixed(1)+' s/abate'
+    note(summary)
+    check(g)
+    if(!hunting()||!same(here,current())||playerInfo().name!==player.name)return
+    await travel({...candidate,owner:player.name},g)
+    check(g)
+    trial={here:candidate,summary,owner:player.name}
+    log(summary)
   }
-  const t=trial
-  if(!live&&progress.seconds<60){note('Medindo '+t.here.name);return}
-  if(live?.xp>0&&live.kills>0){
-    const key=JSON.stringify([t.here.region,t.here.slug,t.here.level,player.level])
-    huntMemory.delete(key)
-    huntMemory.set(key,{xp:live.xp,kills:live.kills,at:Date.now()})
-    if(huntMemory.size>64)huntMemory.delete(huntMemory.keys().next().value)
-  }
-  t.scores.set(t.here.slug,{...t.here,xp:live?.xp||0,kills:live?.kills||0})
-  const best=[...t.scores.values()].sort((a,b)=>b.xp-a.xp||b.kills-a.kills)[0]
-  if(!best?.xp){note('Aguardando novos abates');return}
-  const test=t.queue.shift()
-  const target=test||best
-  t.summary=best.name+' · '+fmt(best.xp)+' · '+best.kills+' abates/h · '+(3600/best.kills).toFixed(1)+' s/abate'+
-    (test?' | '+test.source+' · '+test.name+' ≈ '+fmt(test.estimate)+' · '+test.kph+' abates/h · '+test.seconds.toFixed(1)+' s · '+test.perKill+' XP/abate'+(test.observed?' · histórico '+test.observed+' abates/h':''):' | Melhor de '+t.scores.size)
-  note(t.summary)
-  if(same(target,current())||(!test&&live&&target.xp<=live.xp*(1+num('gain',0,100,0)/100)))return
-  await travel({...target,owner:player.name},g)
-  t.here=target
-  log(t.summary)
 }
 async function analyze(g){
   check(g)
@@ -870,7 +887,7 @@ function captureReason(){
 let paused=false
 try{paused=localStorage.getItem('smartdeck:paused')==='true'}catch{}
 function pause(value){
-  if(value){pvpControl('pvpOff');beastPlan=null;stopSupply('Reposição pausada')}
+  if(value){trial=null;pvpControl('pvpOff');beastPlan=null;stopSupply('Reposição pausada')}
   paused=value
   $('stop').dataset.paused=String(value)
   try{localStorage.setItem('smartdeck:paused',String(value))}catch{}
@@ -917,8 +934,9 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 35 carregado')
+log('Smart Deck 1.5 beta 36 carregado')
 })();
+
 
 
 
