@@ -730,9 +730,31 @@ deck.edition().then(edition=>{
   $('edition').textContent='Mensal'
   $('subscription').hidden=false
   $('manage').onclick=()=>deck.manage()
-  deck.subscription().then(x=>{
-    $('subscriptionInfo').textContent=x.store+' · '+x.support+' · '+(x.cancels?'Acesso até ':'Período pago até ')+new Date(x.until).toLocaleDateString('pt-BR')
-  })
+  const badge=$('edition'),info=$('subscriptionInfo')
+  badge.setAttribute('aria-live','polite')
+  const preview=document.createElement('button'),sample=document.createElement('p')
+  preview.type='button'
+  preview.textContent='Testar aviso de vencimento'
+  sample.setAttribute('role','status')
+  $('subscription').append(preview,sample)
+  preview.onclick=()=>{
+    sample.textContent=sample.textContent?'':'Simulação • '+deckExpiry(Date.now()+86400000).text
+  }
+  async function refreshExpiry(){
+    try{
+      const x=await deck.subscription(),warning=deckExpiry(x.until)
+      const date=new Date(x.until).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})
+      const text=x.store+' · '+x.support+' · '+(x.cancels?'Renovação cancelada. Acesso até '+date:warning?.text||'Período pago até '+date)
+      const label=warning?'⚠ '+warning.short:'Mensal'
+      if(badge.textContent!==label)badge.textContent=label
+      badge.title=text
+      badge.setAttribute('aria-label',text)
+      if(info.textContent!==text)info.textContent=text
+    }catch{info.textContent='Não foi possível consultar a assinatura.'}
+  }
+  refreshExpiry()
+  setInterval(refreshExpiry,60000)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshExpiry()})
   $('updateChannel').hidden=$('updateCheck').hidden=true
   $('updateNotice').textContent='O servidor de assinatura recebe um identificador aleatório e verifica o acesso periodicamente. As atualizações são entregues pelo vendedor.'
   $('marketNotice').textContent='O Mercado funciona em modo de leitura. A edição mensal não executa compras, vendas ou rolagens de Prey.'
@@ -750,4 +772,15 @@ deck.edition().then(edition=>{
 
 
 
+
+
+function deckExpiry(until,now=Date.now()){
+  const left=until-now
+  if(!Number.isSafeInteger(until)||left<=0||left>72*3600000)return null
+  const unit=left<=3600000?60000:left<=86400000?3600000:86400000
+  const n=Math.ceil(left/unit)
+  const short=n+(unit===60000?' min':unit===3600000?' h':' d')
+  const date=new Date(until).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})
+  return {short,text:'Período pago até '+date+' (restam até '+short+'). Confira a renovação para manter o acesso.'}
+}
 
