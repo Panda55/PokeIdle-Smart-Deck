@@ -19,10 +19,11 @@ function service(origin,secret,request=fetch){
   const base=new URL(origin)
   if(base.origin!==origin||base.protocol!=='https:')throw Error('Endereço de ativação inválido')
   return async(action,amount)=>{
-    if(!['status','start','manage'].includes(action))throw Error('Operação inválida')
+    if(!['status','start','manage','redeem'].includes(action))throw Error('Operação inválida')
     const response=await request(new URL('/api/'+action,base),{
       method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000),
-      headers:{...(action==='start'?{'X-Deck-Amount':String(amount)}:{}),Authorization:'Bearer '+secret,Accept:'application/json'}
+      body:action==='redeem'?JSON.stringify(amount):undefined,
+      headers:{...(action==='redeem'?{'Content-Type':'application/json'}:{}),...(action==='start'?{'X-Deck-Amount':String(amount)}:{}),Authorization:'Bearer '+secret,Accept:'application/json'}
     })
     if(!response.ok)throw Error('Servidor temporariamente indisponível')
     const data=await response.json()
@@ -54,3 +55,4 @@ function monitorSubscription(check,initial,onExpire,clock=Date.now){
   }
 }
 module.exports={service,allowedLink,deviceSecret,monitorSubscription}
+

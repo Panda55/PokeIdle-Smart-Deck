@@ -4,8 +4,22 @@ async function run(action){
   const buttons=[...document.querySelectorAll('button')]
   buttons.forEach(b=>b.disabled=true)
   try{
-    const data=await window.activation.run(action)
+    const data=await window.activation.run(action,action==='redeem'?el('key').value.trim():undefined)
     if(!data)throw Error()
+    el('license').hidden=!data.keys
+    el('checkoutInfo').hidden=!!data.keys
+    el('policies').hidden=!!data.keys
+    if(data.keys){
+      el('key').value=''
+      el('price').textContent=(data.live?'':'TESTE · ')+'Ativação online'
+      el('seller').textContent=data.store+' · Suporte '+data.serviceEmail
+      el('result').textContent=data.invalid?'Chave inválida, vencida ou vinculada a outra instalação.':data.state==='inactive'?'Cole a chave disponível no site após a confirmação do pagamento.':messages[data.state]
+      el('supportCode').value=data.supportCode
+      el('start').hidden=true
+      el('manage').hidden=false
+      el('manage').textContent='Minha assinatura no site'
+      return
+    }
     const value=(data.priceCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
     el('price').textContent=(data.live?'':'TESTE · ')+value+' por mês'
     el('seller').textContent=data.store+' · Suporte e cancelamento pelo e-mail '+data.serviceEmail
@@ -22,5 +36,6 @@ async function run(action){
     el('start').hidden=true
   }finally{buttons.forEach(b=>b.disabled=false)}
 }
-for(const action of ['status','start','manage'])el(action).onclick=()=>run(action)
+for(const action of ['status','start','manage','redeem'])el(action).onclick=()=>run(action)
 run('status')
+
