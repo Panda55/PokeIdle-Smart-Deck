@@ -6,11 +6,12 @@ module.exports=async function activate(dir,origin,test,expire){
   const secret=deviceSecret(dir,safeStorage)
   const supportCode=require('node:crypto').createHash('sha256').update(secret).digest('hex')
   const check=service(origin,secret)
+  let lastCheck=0,offline=false
   let pending=false,gate=null,current=null
   async function read(action,key){
     const data=await check(action,action==='redeem'?{key,live:!test}:current?.priceCents)
     if(data.live!==!test)throw Error('Ambiente de cobrança divergente')
-    current=data
+    if(action!=='manage'||!current||gate&&!gate.isDestroyed()){current=data;lastCheck=Date.now();offline=false}
     return data
   }
   async function open(action){
@@ -48,13 +49,14 @@ module.exports=async function activate(dir,origin,test,expire){
     })
     if(!accepted)return false
   }
-  const poll=monitorSubscription(read,current,async()=>{
+  const poll=monitorSubscription(async action=>{
+    try{return await read(action)}catch(error){offline=true;throw error}
+  },current,async()=>{
     await expire()
   })
   const timer=setInterval(()=>void poll(),60000)
   timer.unref()
   return {gate,poll,stop:()=>clearInterval(timer),
-    details:()=>({store:current.store,support:current.serviceEmail,until:current.until,cancels:current.cancels}),
+    details:()=>({lastCheck,offline,store:current.store,support:current.serviceEmail,until:current.until,cancels:current.cancels}),
     manage:async()=>{try{await open('manage')}catch{dialog.showErrorBox('Assinatura','Não foi possível abrir o portal. Tente novamente ou contate o suporte.')}}}
 }
-

@@ -1,0 +1,48 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'sd-test-'))
+let child,url
+async function open(){
+ child=require('node:child_process').spawn(process.execPath,['painel.cjs'],{env:{...process.env,LOCALAPPDATA:dir,DECK_TEST:'1'},stdio:['ignore','pipe','inherit']})
+ url=await new Promise((ok,fail)=>{child.once('exit',()=>fail(Error('Falha ao iniciar')));child.stdout.once('data',x=>ok(String(x).split('\n')[0]))})
+}
+const stop=()=>new Promise(r=>{child.once('exit',r);child.kill()})
+async function call(route,body={},headers={},code=200){
+ const r=await fetch(url+'/'+route,{method:'POST',headers:{Origin:url,'X-Smart-Deck':'lab',...headers},body:JSON.stringify(body)})
+ assert.equal(r.status,code,route);return r.json()
+}
+const id='test_1',acct={'X-Smart-Deck':'account','X-Lab-Id':id,'Sec-Fetch-Site':'same-origin'}
+async function test(){
+ await open()
+ await call('list',{}, {Origin:'https://example.invalid'},403)
+ await call('issue',{id,minutes:60})
+ await call('issue',{id:'test_2',minutes:1})
+ await call('issue',{id,minutes:60},{},409)
+ const l=await call('list')
+ assert.equal(l.items.length,2);assert.ok(!JSON.stringify(l).includes('SD-'))
+ const check=await call('minha-licenca',{},acct)
+ assert.equal(check.key,undefined)
+ const show=()=>call('minha-licenca',{}, {...acct,'X-Show-Key':'yes'})
+ const {key}=await show()
+ assert.ok(key)
+ assert.ok((await call('redeem',{pc:0,key})).ok)
+ assert.ok(!(await call('redeem',{pc:1,key})).ok)
+ await stop();await open()
+ assert.equal((await show()).state,'active')
+ assert.deepEqual((await call('list')).slots,[id,null])
+ await call('renew',{id,until:check.until})
+ await call('renew',{id,until:check.until},{},409)
+ assert.equal((await show()).key,key)
+ assert.equal((await show()).until,check.until+2592000000)
+ await call('rotate',{id,version:0})
+ assert.notEqual((await show()).key,key)
+ assert.ok(!(await call('redeem',{pc:1,key})).ok)
+ assert.ok((await call('redeem',{pc:1,key:(await show()).key})).ok)
+ assert.deepEqual((await call('list')).slots,[null,id])
+ await call('revoke',{id})
+ assert.deepEqual((await call('list')).slots,[null,null])
+ await call('renew',{id},{},409)
+ assert.equal((await show()).key,undefined)
+ assert.equal((await show()).state,'revoked')
+ console.log('OK • emissão, listagem, origem, chave oculta, vínculo, reinício, renovação, troca e revogação')
+}
+test().finally(async()=>{if(child.exitCode===null&&!child.killed)await stop();fs.rmSync(dir,{recursive:true,force:true})})

@@ -1,0 +1,25 @@
+AVISOS • Selecione uma assinatura válida e clique em Simular vencimento em 24 h. Não modifica o prazo. Para testar o aviso real no laboratório, simule uma compra de 1 minuto.
+SMART DECK • LAB 3
+Extraia a pasta inteira. Com Node 24 ou superior, dê dois cliques em Abrir.cmd.
+Se necessário, abra o endereço informado no terminal. Não abra index.html diretamente.
+Feche a janela do terminal para encerrar. A API de teste na porta 8080 pode ficar aberta.
+Este laboratório abre uma cópia da API em porta independente e não importa os dados da 8080.
+
+1. Clique em Simular compra. Mantenha a referência de teste e escolha 30 dias.
+2. Confirme e clique em Copiar na prévia do assinante.
+3. Cole no campo de teste e ative no PC 1. Cole de novo e tente o PC 2.
+4. A segunda tentativa deve ser recusada. Clique em Trocar chave, copie a nova e teste no PC 2.
+5. Feche e abra o laboratório. Use a busca para conferir o vínculo salvo.
+6. Simule a renovação (+30 dias) ou revogue. Para testar vencimento, crie uma licença de 1 minuto.
+Cada PC mantém uma licença ativa por vez, mesmo ao mudar a seleção no painel.
+Para liberar o PC de teste, troque a chave da assinatura vinculada ou revogue essa licença.
+
+Os dados ficam em %LOCALAPPDATA%\SmartDeck-Lab-v2. Guarde a pasta em privado.
+Não use chaves reais. Somente para testes individuais em computador confiável.
+Não hospede o painel, que não tem login. Consulte INTEGRACAO.md para o site.
+Para repetir os testes de API, execute node teste.cjs na pasta extraída.
+
+Versão 3 • O painel identifica o vínculo de cada PC, filtra vencimentos da semana,
+mostra as 30 ações mais recentes desta sessão e exporta contagens anônimas.
+Verificar.cmd executa o teste de integração em uma base temporária independente.
+Mantenha a pasta completa. A API em api.cjs é compartilhada pelo painel e pelo serviço.

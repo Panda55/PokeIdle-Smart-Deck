@@ -1,6 +1,8 @@
 const el=id=>document.getElementById(id)
 const messages={inactive:'Após o pagamento, volte aqui e verifique a assinatura.',pending:'Aguardando a confirmação do pagamento.',expired:'A assinatura terminou.',past_due:'Pagamento pendente. Atualize a cobrança no portal.',active:'Acesso liberado.'}
 async function run(action){
+  if(run.busy)return
+  run.busy=true
   const buttons=[...document.querySelectorAll('button')]
   buttons.forEach(b=>b.disabled=true)
   try{
@@ -10,7 +12,7 @@ async function run(action){
     el('checkoutInfo').hidden=!!data.keys
     el('policies').hidden=!!data.keys
     if(data.keys){
-      el('key').value=''
+      if(action==='redeem')el('key').value=''
       el('price').textContent=(data.live?'':'TESTE · ')+'Ativação online'
       el('seller').textContent=data.store+' · Suporte '+data.serviceEmail
       el('result').textContent=data.invalid?'Chave inválida, vencida ou vinculada a outra instalação.':data.state==='inactive'?'Cole a chave disponível no site após a confirmação do pagamento.':messages[data.state]
@@ -34,8 +36,7 @@ async function run(action){
   }catch{
     el('result').textContent='Serviço indisponível. Confira a conexão e clique em Verificar assinatura. Não repita um pagamento já realizado.'
     el('start').hidden=true
-  }finally{buttons.forEach(b=>b.disabled=false)}
+  }finally{run.busy=false;buttons.forEach(b=>b.disabled=false)}
 }
 for(const action of ['status','start','manage','redeem'])el(action).onclick=()=>run(action)
 run('status')
-

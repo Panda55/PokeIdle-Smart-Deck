@@ -1,0 +1,15 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Deck • Central de licenças</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/conta.css">
+<header><strong><i></i> SMART DECK</strong><span>LAB &nbsp; / &nbsp; AMBIENTE LOCAL</span><b id="health">Conectando</b></header>
+<main><section class="row"><div><small>GESTÃO DE ASSINATURAS</small><h1>Licenças</h1></div><button class="primary" id="new">＋ Simular compra</button></section>
+<section class="metrics" id="metrics"></section>
+<div class="layout"><article><div class="row"><h2>Assinaturas</h2><button id="refresh">Atualizar</button></div>
+<div class="row"><input id="search" type="search" placeholder="Buscar referência…" aria-label="Buscar referência"><select id="filter" aria-label="Situação"><option value="">Todos os estados</option><option value="soon">Vencem em 7 dias</option><option value="active">Ativas</option><option value="ready">Para ativar</option><option value="expired">Vencidas</option><option value="revoked">Revogadas</option></select></div>
+<p id="results"></p><div id="rows"></div></article>
+<div><article><small>PRÉVIA DO ASSINANTE</small><h2 id="ref">Selecione uma licença</h2>
+<div id="card"></div><div id="notice" role="status" hidden></div><button id="preview" disabled>Simular vencimento em 24 h</button>
+<div id="actions" hidden><small>ADMINISTRAÇÃO</small><div class="row"><button id="renew">+30 dias</button><button id="rotate">Trocar chave</button><button id="revoke">Revogar</button></div></div></article>
+<article><h2>Testar no Deck</h2><p>Copie a chave acima e cole aqui. Cada PC simula uma instalação independente.</p><input type="password" id="key" aria-label="Chave para testar" placeholder="SD-…" maxlength="64" autocomplete="off">
+<div class="row"><button id="pc0">Ativar no PC 1</button><span id="s0"></span></div><div class="row"><button id="pc1">Ativar no PC 2</button><span id="s1"></span></div></article></div></div>
+<article><div class="row"><h2>Atividade desta sessão</h2><button id="export">Exportar resumo</button></div><p>O resumo contém apenas contagens, sem chaves ou identificadores.</p><ol id="events" aria-live="polite"></ol></article><footer>Somente testes locais • Dados salvos neste computador • Sem cobranças</footer></main><output id="msg" role="status"></output>
+<dialog><form><small>CHECKOUT SIMULADO</small><h2>Nova assinatura</h2><label>Referência fictícia<input required pattern="[a-zA-Z0-9_\-]{1,64}" id="order" maxlength="64"></label><label>Validade<select id="period"><option value="1">1 minuto</option><option value="60">1 hora</option><option value="1440">1 dia</option><option selected value="43200">30 dias</option><option value="129600">90 dias</option></select></label><p>Use apenas referências de teste, sem dados pessoais.</p><div class="row"><button type="button" id="cancel">Cancelar</button><button class="primary">Confirmar teste</button></div></form></dialog>
+<script src="/conta.js"></script><script src="/expiry.js"></script><script src="/app.js"></script></html>

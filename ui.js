@@ -22,12 +22,17 @@ function paintHunt(on,text){
   $('huntState').textContent=text
   $('huntState').title=text
 }
+let readingHunt=0
 async function refreshQuickHunt(reset=false){
+  if(readingHunt&&!reset)return
   if(changingHunt||page!=='game'||(!reset&&document.hidden))return
   const i=Number($('huntAccount').value),request=++huntRequest
   if(reset){$('huntSwitch').disabled=true;$('huntState').textContent='Consultando conta…'}
-  const x=await deck.farmSnapshot(i).catch(()=>null)
-  if(request!==huntRequest||changingHunt||i!==Number($('huntAccount').value))return
+  readingHunt=request
+  let x
+  try{x=await deck.farmSnapshot(i)}catch{x=null}
+  finally{if(readingHunt===request)readingHunt=0}
+  if(request!==huntRequest||page!=='game'||changingHunt||i!==Number($('huntAccount').value))return
   if(!x){$('huntSwitch').disabled=true;$('huntState').textContent='Aguardando jogo';return}
   paintHunt(x.hunting,x.hunting||x.recommendation?.startsWith('Busca interrompida')?x.recommendation:'XP · '+(x.hunt||'Entre em uma hunt'))
 }
@@ -40,12 +45,12 @@ $('huntSwitch').onclick=async()=>{
   $('huntSwitch').disabled=$('huntAccount').disabled=true
   try{
     await deck.strategy(i,on?'huntStop':'huntStart')
-    paintHunt(!on,on?'Hunt parada':'Medindo XP…')
+    paintHunt(!on,'Conferindo estado da Hunt…')
   }catch(e){paintHunt(on,e.message)}
   finally{
     changingHunt=false
     $('huntAccount').disabled=$('huntSwitch').disabled=false
-    if(i!==Number($('huntAccount').value))refreshQuickHunt(true)
+    await refreshQuickHunt(true)
   }
 }
 setInterval(()=>refreshQuickHunt(),2500)
@@ -343,8 +348,11 @@ ranked.innerHTML=`<h2>Auto PvP · Ranqueado</h2>
 <p id="pvpState" role="status"></p>`
 supplies.before(ranked)
 let pvpSeq=0
-async function syncPvp(action='pvpState'){
+let pollingPvp=0
+async function syncPvp(action='pvpState',automatic=false){
+  if(automatic&&pollingPvp)return
   const i=idx(),seq=++pvpSeq
+  pollingPvp=seq
   try{
     const result=await deck.strategy(i,action)
     if(i!==idx()||seq!==pvpSeq)return
@@ -352,6 +360,7 @@ async function syncPvp(action='pvpState'){
     $('pvpOff').disabled=!result.enabled
     updateLabel($('pvpState'),prefs.names[i]+' · '+result.text+' · Solicitações nesta sessão: '+result.clicks)
   }catch(e){if(seq===pvpSeq)$('pvpState').textContent=e.message}
+  finally{if(pollingPvp===seq)pollingPvp=0}
 }
 for(const action of ['pvpOn','pvpOff'])$(action).onclick=()=>syncPvp(action)
 $('account').addEventListener('change',()=>{
@@ -359,7 +368,7 @@ $('account').addEventListener('change',()=>{
   $('pvpOn').disabled=$('pvpOff').disabled=false
   syncPvp()
 })
-setInterval(()=>{if(!document.hidden&&ranked.getClientRects().length)syncPvp()},3000)
+setInterval(()=>{if(!document.hidden&&ranked.getClientRects().length)syncPvp('pvpState',true)},3000)
 const sections=document.createElement('nav')
 sections.id='sections'
 const groups=[
@@ -553,13 +562,17 @@ function presentRule(result){
   $('arm').disabled=result.running
   $('cancel').disabled=!result.running
 }
+let pollingRule=false
 async function refreshRule(){
+  if(pollingRule)return
   if(page!=='settings'||document.hidden||!$('rule').getClientRects().length)return
   const i=idx(),seq=++ruleSeq
+  pollingRule=true
   try{
     const result=await deck.strategy(i,'ruleStatus')
     if(i===idx()&&seq===ruleSeq)presentRule(result)
   }catch(e){if(i===idx()&&seq===ruleSeq)$('ruleState').textContent=e.message}
+  finally{pollingRule=false}
 }
 setInterval(refreshRule,2000)
 for(const action of ['arm','cancel'])$(action).onclick=async()=>{
@@ -745,11 +758,13 @@ deck.edition().then(edition=>{
       const x=await deck.subscription(),warning=deckExpiry(x.until)
       const date=new Date(x.until).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})
       const text=x.store+' · '+x.support+' · '+(x.cancels?'Renovação cancelada. Acesso até '+date:warning?.text||'Período pago até '+date)
-      const label=warning?'⚠ '+warning.short:'Mensal'
+      const label=x.offline?'⚠ Offline':warning?'⚠ '+warning.short:'Mensal'
+      const status=x.lastCheck?' · Última validação '+new Date(x.lastCheck).toLocaleTimeString('pt-BR'):''
+      const full=text+status+(x.offline?' · Sem confirmação do servidor. Verifique sua conexão.':'')
       if(badge.textContent!==label)badge.textContent=label
-      badge.title=text
-      badge.setAttribute('aria-label',text)
-      if(info.textContent!==text)info.textContent=text
+      badge.title=full
+      badge.setAttribute('aria-label',full)
+      if(info.textContent!==full)info.textContent=full
     }catch{info.textContent='Não foi possível consultar a assinatura.'}
   }
   refreshExpiry()
@@ -783,4 +798,3 @@ function deckExpiry(until,now=Date.now()){
   const date=new Date(until).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})
   return {short,text:'Período pago até '+date+' (restam até '+short+'). Confira a renovação para manter o acesso.'}
 }
-

@@ -210,10 +210,19 @@ app.whenReady().then(async()=>{
   if(pro){
     try{
       membership=await require('./activation')(betaDir,metadata.billingOrigin,metadata.testEdition===true,async()=>{
-        await stopEverywhere()
-        await saveProfiles().catch(()=>{})
-        require('electron').dialog.showErrorBox('Acesso interrompido','Reabra o Smart Deck para verificar sua assinatura. Se já pagou, não pague novamente.')
-        app.quit()
+        // Expiration cannot be cancelled by the ordinary optional quit dialog.
+        quitting=true
+        installing=false
+        if(win&&!win.isDestroyed())win.hide()
+        try{
+          await stopEverywhere()
+          await Promise.race([saveProfiles(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),8000))])
+        }catch{console.warn('Não foi possível confirmar o salvamento de todos os perfis.')}
+        finally{
+          for(const view of views)if(!view.webContents.isDestroyed())view.webContents.close()
+          require('electron').dialog.showErrorBox('Verifique sua assinatura','A validação do acesso terminou. Confira sua conexão e reabra o Smart Deck. Se já pagou, não pague novamente.')
+          finish()
+        }
       })
     }catch{require('electron').dialog.showErrorBox('Ativação','Não foi possível iniciar a verificação. Confira o acesso ao perfil.')}
     if(!membership){app.quit();return}
@@ -378,9 +387,3 @@ async function watch(i){
     if(++h.fail>=3)recover(i)
   }finally{h.checking=false}
 }
-
-
-
-
-
-
