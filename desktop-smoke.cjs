@@ -82,7 +82,7 @@ async function test(){
   win.show()
   await waitFor(async()=> (await rates()).join(',')==='20,20,20,20','restored eco')
   await run("deck.layout('game',0,false)")
-  await waitFor(async()=> (await rates()).join(',')==='0,15,15,15','focused rates')
+  await waitFor(async()=> (await rates()).join(',')==='20,5,5,5','focused rates')
   await run("deck.layout('game',-1,false).then(()=>deck.visual({performance:'original'}))")
   await waitFor(async()=> (await rates()).join(',')==='0,0,0,0','original rates')
   await run("document.querySelector('[data-page=stats]').click()")

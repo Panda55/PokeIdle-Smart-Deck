@@ -55,13 +55,15 @@ function sampleUsage(){
   try{
     const now=Date.now()
     const mode=win.isMinimized()||!win.isVisible()?'Minimizado':page!=='game'?'Painel':focus>=0?'Foco':'Grade'
+    const profile=prefs.visual.performance||'balanced'
+    const scene=mode+'-'+profile+'-'+focus
     const metrics=app.getAppMetrics()
-    if(lastUsageAt&&now-lastUsageAt<25000&&mode===lastMode){
+    if(lastUsageAt&&now-lastUsageAt<25000&&scene===lastMode){
       const data=readUsage(metrics,views.map(v=>v.webContents.isDestroyed()?0:v.webContents.getOSProcessId()))
-      usageHistory.push({...data,at:now,mode})
+      usageHistory.push({...data,at:now,mode,profile})
       if(usageHistory.length>20)usageHistory.shift()
     }
-    lastMode=mode
+    lastMode=scene
     lastUsageAt=now
   }catch{lastUsageAt=0}
 }
@@ -72,7 +74,7 @@ function syncRate(v,i){
   const mode=prefs.visual.performance||'balanced'
   const minimized=win.isMinimized()||!win.isVisible()
   const hidden=page!=='game'||(focus>=0&&focus!==i)||minimized
-  const fps=mode==='ultra'?(hidden?2:focus>=0?20:5):mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?15:focus>=0?0:mode==='eco'?20:30
+  const fps=mode==='ultra'?(hidden?2:focus>=0?20:5):mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?(mode==='eco'?5:10):mode==='eco'?20:30
   if(rateCache.get(wc)===fps)return
   rateCache.set(wc,fps)
   wc.executeJavaScript("(()=>{const h=document.getElementById('psb08');if(!h?.setDeckRate)return false;h.setDeckRate("+fps+");return true})()")
@@ -378,9 +380,3 @@ async function watch(i){
     if(++h.fail>=3)recover(i)
   }finally{h.checking=false}
 }
-
-
-
-
-
-

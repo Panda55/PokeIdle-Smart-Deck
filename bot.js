@@ -21,14 +21,14 @@ r.innerHTML=`<style>*{box-sizing:border-box}section{width:min(320px,calc(100vw -
 function installDeckFrames(host){
   const request=window.requestAnimationFrame,cancel=window.cancelAnimationFrame
   const queue=new Map()
-  let id=-1,pending=false,period=0,due=0,interactiveUntil=0
+  let id=-1,pending=false,period=0,due=0
   let wake=null
   function schedule(){
     if(wake!==null)return
     if(!pending&&queue.size){
-      // Avoid polling the display between 5 FPS frames. Leave one refresh for rAF.
+      // Avoid polling the display between paced frames. Leave one refresh for rAF.
       const delay=due-performance.now()-17
-      if(period>=200&&delay>2){
+      if(period>=50&&delay>2){
         wake=setTimeout(()=>{wake=null;schedule()},delay)
         return
       }
@@ -39,9 +39,9 @@ function installDeckFrames(host){
   function flush(time){
     pending=false
     if(!queue.size)return
-    if(period&&time>=interactiveUntil&&time+1<due){schedule();return}
+    if(period&&time+1<due){schedule();return}
     // Carry fractional timing across refreshes. Rebase after stalls without a burst.
-    due=time<interactiveUntil?0:(!due||time-due>=period?time:due)+period
+    due=(!due||time-due>=period?time:due)+period
     const batch=Array.from(queue.keys())
     for(const key of batch){
       const fn=queue.get(key)
@@ -66,13 +66,9 @@ function installDeckFrames(host){
     if(!queue.delete(key))cancel.call(window,key)
     restoreCancel()
   }
-  const prioritize=()=>{if(period===1000/15||period>=200)return;interactiveUntil=performance.now()+1500;due=0}
-  for(const event of ['pointermove','pointerdown','wheel','keydown'])
-    window.addEventListener(event,prioritize,{passive:true,capture:true})
   host.setDeckRate=fps=>{
     if(![0,2,5,10,15,20,30].includes(fps))return
     if(wake!==null){clearTimeout(wake);wake=null}
-    if(fps===15||fps===5||fps===2)interactiveUntil=0
     period=fps?1000/fps:0
     due=0
     if(fps&&window.requestAnimationFrame===request){
@@ -936,10 +932,3 @@ setInterval(tick,1250)
 window[deckHostKey]=host
 log('Smart Deck 1.5 beta 36 carregado')
 })();
-
-
-
-
-
-
-

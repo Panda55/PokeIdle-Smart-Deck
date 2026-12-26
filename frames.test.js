@@ -44,7 +44,7 @@ test('four accounts switch focus, resume and cancel queued work independently',(
     group.forEach((a,i)=>{
       a.rate(30)
       a.advance(1000)
-      a.events.pointermove()
+      a.events.pointermove?.()
       a.rate(i===cycle%4?0:15)
       const frames=a.advance(1000)
       assert.ok(Math.abs(frames-(i===cycle%4?60:15))<=1,String(frames))
@@ -65,9 +65,9 @@ test('night mode limits hidden accounts despite pointer activity and resumes wit
   const a=account()
   a.rate(10)
   a.advance(1000)
-  a.events.pointermove()
+  a.events.pointermove?.()
   a.rate(5)
-  a.events.pointermove()
+  a.events.pointermove?.()
   assert.equal(a.advance(2000),10)
   a.sleep()
   assert.equal(a.advance(2000),10)
@@ -101,7 +101,7 @@ test('ultra background uses two FPS and releases queued frames on focus',()=>{
     const a=account()
     a.rate(2)
     a.advance(1000)
-    a.events.pointermove()
+    a.events.pointermove?.()
     assert.equal(a.advance(60000),120)
     a.rate(20)
     assert.equal(a.advance(1000),20)
@@ -115,4 +115,27 @@ test('account metrics exclude shared renderers and retain GPU process totals',()
   assert.equal(data.graphics.cpu,2)
   assert.equal(data.accounts[0].ram,2)
   assert.equal(data.accounts.filter(Boolean).length,1)
+})
+
+
+test('continuous input respects focus and hidden budgets on four accounts',()=>{
+  const main=fs.readFileSync('main.js','utf8')
+  for(const hz of [60,75,120,144,165,240,360]){
+    for(const [mode,focused,hidden] of [['balanced',30,10],['eco',20,5],['night',30,5],['ultra',20,2],['original',hz,hz]]){
+      const ctx={page:'game',focus:2,win:{isMinimized:()=>false,isVisible:()=>true},prefs:{visual:{performance:mode}},trusted:()=>true}
+      vm.runInNewContext(main.slice(main.indexOf('const rateCache='),main.indexOf('let resizeTask')),ctx)
+      for(let i=0;i<4;i++){
+        const a=account()
+        const wc={isDestroyed:()=>false,getURL:()=>'',isLoadingMainFrame:()=>false,executeJavaScript:async code=>vm.runInNewContext(code,{document:{getElementById:()=>({setDeckRate:a.rate})}})}
+        ctx.syncRate({webContents:wc},i)
+        a.advance(1000,hz)
+        let count=0
+        for(let s=0;s<6;s++){
+          for(const key of ['pointermove','pointerdown','wheel','keydown'])a.events[key]?.()
+          count+=a.advance(1000,hz)
+        }
+        assert.ok(Math.abs(count-6*(i===2?focused:hidden))<=1,JSON.stringify({mode,hz,i,count}))
+      }
+    }
+  }
 })
