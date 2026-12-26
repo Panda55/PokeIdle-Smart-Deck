@@ -1,0 +1,39 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#171327;color:white}#hud-log{height:20px;overflow:hidden}</style>
+<canvas width="480" height="230"></canvas><div id="hud-hunt">Lab · nível 10</div><div id="hud-log"></div><div id="caidos-bolas"><button class="caidos-bola on" title="Ultra Ball">Teste</button></div><div id="caidos-lista"></div>
+<script src="/strategy.js"></script><script src="/bot.js"></script>
+<script>
+(()=>{
+const i=location.pathname.slice(1),host=document.getElementById('psb08')
+const log=document.getElementById('hud-log'),list=document.getElementById('caidos-lista')
+const ctx=document.querySelector('canvas').getContext('2d')
+localStorage.slot=i
+let frames=0,spawn=0,caught=0,rate=5
+host.setDeckRate(rate)
+function paint(){
+ frames++
+ ctx.clearRect(0,0,480,230)
+ for(let n=0;n<350;n++){
+  ctx.fillStyle='hsl('+n+' 70% 50%)'
+  ctx.fillRect((n*37+frames)%480,110+90*Math.sin(n+frames/10),9,9)
+ }
+ requestAnimationFrame(paint)
+}
+requestAnimationFrame(paint)
+setInterval(()=>{
+ const row=document.createElement('div')
+ row.textContent='Alvo derrotado! +100 XP treinador, +120 XP Pokémon'
+ log.prepend(row)
+ if(log.children.length>40)log.lastChild.remove()
+ const button=document.createElement('button')
+ button.dataset.slot=String(++spawn);button.className='caido';button.textContent='Teste'
+ button.onclick=()=>{caught++;button.remove()}
+ list.replaceChildren(button)
+},1000)
+setInterval(async()=>{
+ const x=JSON.parse(host.dataset.farmSnapshot||'{}')
+ const r=await fetch(location.pathname,{method:'POST',body:JSON.stringify({frames,spawn,caught,kills:x.sessionKills||0,isolated:localStorage.slot===i,version:navigator.userAgent.match(/(?:Edg|Chrome)\/[\d.]+/g)})})
+ const next=Number(await r.text())
+ if(next!==rate){rate=next;host.setDeckRate(rate)}
+},500)
+})()
+</script>

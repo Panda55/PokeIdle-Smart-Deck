@@ -1,0 +1,24 @@
+name: Windows engine comparison
+on:
+  push:
+    branches: [experiment/windows-engine-ab]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - shell: cmd
+        run: bench\build.cmd
+      - run: npm ci
+      - run: node bench/run.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparison
+          path: bench/results.json
