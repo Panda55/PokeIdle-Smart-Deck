@@ -36,7 +36,7 @@ const trusted=u=>origin(u)==='https://pokeidle.io';
 const auth=u=>trusted(u)||origin(u)==='https://accounts.google.com';
 const ids=['capture','cd','cl','sh','be','exclusive','wave','auto','interval','gain','retry','max'];
 const limits={cd:[0.5,60],cl:[1,10],interval:[60,3600],gain:[0,100],retry:[3,60],max:[1,24]};
-function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {performance:['original','eco','night','ultra'].includes(x?.performance)?x.performance:'balanced',splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
+function visual(x){const clamp=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):d;return {performance:['original','eco','night','ultra','low2'].includes(x?.performance)?x.performance:'balanced',splitX:clamp(x?.splitX,20,80,50),splitY:clamp(x?.splitY,20,80,50),mode:['grid','side','vertical'].includes(x?.mode)?x.mode:'grid',gap:Math.round(clamp(x?.gap,0,24,8)),zoom:Array.from({length:4},(_,i)=>clamp(x?.zoom?.[i],40,150,70)),auto:x?.auto!==false}}
 // Only aggregated measurements leave the main process.
 function readUsage(metrics,pids){
   const summary=rows=>rows.length?{
@@ -60,7 +60,7 @@ function sampleUsage(){
     const metrics=app.getAppMetrics()
     if(lastUsageAt&&now-lastUsageAt<25000&&scene===lastMode){
       const data=readUsage(metrics,views.map(v=>v.webContents.isDestroyed()?0:v.webContents.getOSProcessId()))
-      usageHistory.push({...data,at:now,mode,profile})
+      usageHistory.push({...data,at:now,mode,profile,limits:views.map((v,i)=>health[i]?.verifiedRate===rateCache.get(v.webContents)?health[i]?.verifiedRate:null)})
       if(usageHistory.length>20)usageHistory.shift()
     }
     lastMode=scene
@@ -74,7 +74,7 @@ function syncRate(v,i){
   const mode=prefs.visual.performance||'balanced'
   const minimized=win.isMinimized()||!win.isVisible()
   const hidden=page!=='game'||(focus>=0&&focus!==i)||minimized
-  const fps=mode==='ultra'?(hidden?2:focus>=0?20:5):mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?(mode==='eco'?5:10):mode==='eco'?20:30
+  const fps=mode==='low2'?(!hidden&&focus>=0?10:2):mode==='ultra'?(hidden?2:focus>=0?20:5):mode==='night'?(hidden?5:focus>=0?30:10):mode==='original'?0:minimized?5:hidden?(mode==='eco'?5:10):mode==='eco'?20:30
   if(rateCache.get(wc)===fps)return
   rateCache.set(wc,fps)
   wc.executeJavaScript("(()=>{const h=document.getElementById('psb08');if(!h?.setDeckRate)return false;h.setDeckRate("+fps+");return true})()")
@@ -368,6 +368,8 @@ async function watch(i){
       if(generation!==h.generation||quitting)return
       rateCache.delete(wc)
     }
+    h.verifiedRate=x.rate
+    if(x.rate!==rateCache.get(wc))rateCache.delete(wc)
     syncRate(views[i],i)
     h.state=assess(h,x,Date.now())
     recordHeartbeat(h,Date.now())

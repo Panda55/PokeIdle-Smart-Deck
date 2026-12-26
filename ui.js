@@ -248,10 +248,10 @@ planPanel.innerHTML=`
 <pre id="preyHistory"></pre></div>
 <button id="preview">Testar sem gastar</button><button id="arm">Ativar Auto Prey</button><button id="cancel">Cancelar regra</button></div>
 <output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Desempenho e divisórias</summary>
-<label>Renderização <select id="perfMode"><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="night">Noturno · 10 FPS</option><option value="ultra">Ultraleve · 5 FPS</option><option value="original">Original do jogo</option></select></label>
-<p>Limites de animação em FPS (grade / foco / ocultas): Equilibrado 30 / 30 / 10, Economia 20 / 20 / 5, Noturno 10 / 30 / 5 e Ultraleve 5 / 20 / 2. Minimizado: 5 FPS ou 2 no Ultraleve. Mouse e teclado mantêm os limites. Se o jogo atrasar, selecione Original do jogo para remover os limites.</p><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p>
+<label>Renderização <select id="perfMode"><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="night">Noturno · 10 FPS</option><option value="ultra">Ultraleve · 5 FPS</option><option value="low2">Mínimo · 2 FPS</option><option value="original">Original do jogo</option></select></label>
+<p>Limites de animação em FPS (grade / foco / ocultas): Equilibrado 30 / 30 / 10, Economia 20 / 20 / 5, Noturno 10 / 30 / 5, Ultraleve 5 / 20 / 2 e Mínimo 2 / 10 / 2. Minimizado: 5 FPS ou 2 no Ultraleve e Mínimo. Mouse e teclado mantêm os limites. Se o jogo atrasar, selecione Original do jogo para remover os limites.</p><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p>
 <h3>Consumo do Deck</h3>
-<p>CPU e memória residente por processo a cada 15 s. A CPU do processo gráfico não mede uso da GPU. Memória compartilhada pode aparecer mais de uma vez.</p>
+<p>CPU e memória residente por processo a cada 15 s. O limite indica a configuração confirmada do controlador de animação, não os FPS reais. A CPU do processo gráfico não mede uso da GPU. Memória compartilhada pode aparecer mais de uma vez.</p>
 <button type="button" id="usageRefresh">Atualizar medições</button>
 <div id="usageRows"></div></details>`
 async function displayUsage(){
@@ -266,7 +266,12 @@ async function displayUsage(){
       const x=samples.at(-1),card=document.createElement('article')
       const line=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;card.append(el)}
       line('strong',mode+' · '+$('perfMode').selectedOptions[0].textContent.split(' · ')[0]+' · '+new Date(x.at).toLocaleTimeString('pt-BR')+' · '+fmt(x.total))
-      x.accounts.forEach((m,i)=>line('div',prefs.names[i]+' — '+fmt(m)))
+      x.accounts.forEach((m,i)=>{
+        const cap=x.limits?.[i]
+        line('div',prefs.names[i]+' — '+fmt(m)+' · '+(cap==null?'limite não confirmado':cap?'limite '+cap+' FPS':'sem limite'))
+      })
+      const recent=samples.slice(-4)
+      if(recent.length>1)line('div','CPU média das últimas '+recent.length+' amostras: '+(recent.reduce((sum,s)=>sum+s.total.cpu,0)/recent.length).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%')
       line('div','Processo gráfico — '+fmt(x.graphics))
       if(samples.length>1)line('small','Memória total desde '+new Date(samples[0].at).toLocaleTimeString('pt-BR')+' · '+samples[0].total.ram+' → '+x.total.ram+' MB')
       box.append(card)

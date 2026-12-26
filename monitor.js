@@ -8,7 +8,8 @@ function probe(){
   const content=[...(document.body?.children||[])].some(e=>
     e!==host&&!['SCRIPT','STYLE','LINK','NOSCRIPT'].includes(e.tagName)&&
     (e.offsetHeight>0||e.querySelector('canvas,button,input,img,video,svg')))
-  return {game,login,blank:!game&&!login&&!content,beat:Number(host?.dataset.heartbeat||0)}
+  const rate=typeof host?.deckRateActive==='function'&&host.deckRateActive()?Number(host.dataset.frameRate):null
+  return {game,login,rate,blank:!game&&!login&&!content,beat:Number(host?.dataset.heartbeat||0)}
 }
 async function checkPage(wc,timeout=8000){
   let timer

@@ -121,7 +121,7 @@ test('account metrics exclude shared renderers and retain GPU process totals',()
 test('continuous input respects focus and hidden budgets on four accounts',()=>{
   const main=fs.readFileSync('main.js','utf8')
   for(const hz of [60,75,120,144,165,240,360]){
-    for(const [mode,focused,hidden] of [['balanced',30,10],['eco',20,5],['night',30,5],['ultra',20,2],['original',hz,hz]]){
+    for(const [mode,focused,hidden] of [['balanced',30,10],['eco',20,5],['night',30,5],['ultra',20,2],['low2',10,2],['original',hz,hz]]){
       const ctx={page:'game',focus:2,win:{isMinimized:()=>false,isVisible:()=>true},prefs:{visual:{performance:mode}},trusted:()=>true}
       vm.runInNewContext(main.slice(main.indexOf('const rateCache='),main.indexOf('let resizeTask')),ctx)
       for(let i=0;i<4;i++){
@@ -136,6 +136,37 @@ test('continuous input respects focus and hidden budgets on four accounts',()=>{
         }
         assert.ok(Math.abs(count-6*(i===2?focused:hidden))<=1,JSON.stringify({mode,hz,i,count}))
       }
+    }
+  }
+})
+
+test('four accounts only parse changed log rows, without repeating XP',()=>{
+  const {battleRewards,rewardDelta,xpWindow}=require('./strategy')
+  for(let i=0;i<4;i++){
+    let reads=0,notify
+    const node={childNodes:[]}
+    for(let n=0;n<200;n++)node.childNodes.push({parentNode:node,textContent:'—'})
+    const context={document:{getElementById:()=>node},current:()=>String(i),playerInfo:()=>({name:'demo'}),
+      MutationObserver:class{constructor(fn){notify=fn}observe(){}},xpWindow,rewardDelta,
+      battleRewards:text=>{reads++;return battleRewards(text)}}
+    const totals=vm.runInNewContext(source.slice(source.indexOf('let meter,observer'),source.indexOf('function sample()'))+'\nmeasure();sessionTotals',context)
+    const row=node.childNodes[42]
+    row.textContent='Alvo derrotado! +100 XP treinador, +120 XP Pokémon'
+    for(let j=0;j<50;j++)notify([{target:{parentNode:row},addedNodes:[],removedNodes:[]}])
+    assert.equal(reads,250)
+    assert.equal(totals.sessionKills,1)
+    assert.equal(totals.sessionXP,120)
+  }
+})
+test('minimum grid sustains two frames per second during continuous input',()=>{
+  for(const hz of [60,75,120,144,165,240,360]){
+    for(const rate of [2,5]){
+      const a=account()
+      a.rate(rate)
+      a.advance(1000,hz)
+      const before=a.requests()
+      assert.ok(Math.abs(a.advance(10000,hz)-10*rate)<=1)
+      assert.ok(a.requests()-before<=rate*24)
     }
   }
 })

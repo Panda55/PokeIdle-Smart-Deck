@@ -26,8 +26,8 @@ function installDeckFrames(host){
   function schedule(){
     if(wake!==null)return
     if(!pending&&queue.size){
-      // Avoid polling the display between paced frames. Leave one refresh for rAF.
-      const delay=due-performance.now()-17
+      // Avoid polling the display between paced frames. Keep long waits asleep until near the deadline.
+      const delay=due-performance.now()-(period>=200?5:17)
       if(period>=50&&delay>2){
         wake=setTimeout(()=>{wake=null;schedule()},delay)
         return
@@ -66,6 +66,7 @@ function installDeckFrames(host){
     if(!queue.delete(key))cancel.call(window,key)
     restoreCancel()
   }
+  host.deckRateActive=()=>period===0||window.requestAnimationFrame===paced
   host.setDeckRate=fps=>{
     if(![0,2,5,10,15,20,30].includes(fps))return
     if(wake!==null){clearTimeout(wake);wake=null}
@@ -118,8 +119,12 @@ function measure(){
   let previous=read(node.childNodes)
   observer=new MutationObserver(records=>{
     if(current()!==hunt||meter.update!==update)return
-    if(records.some(r=>r.target!==node)){
-      for(const child of node.childNodes)cache.delete(child)
+    // Only a mutated row needs its reward text parsed again.
+    for(const record of records){
+      if(record.target===node)continue
+      let row=record.target
+      while(row&&row.parentNode!==node)row=row.parentNode
+      if(row)cache.delete(row)
     }
     const redraw=records.some(r=>r.target!==node||r.removedNodes.length)
     const added=records.flatMap(r=>Array.from(r.addedNodes))
@@ -930,5 +935,5 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 36 carregado')
+log('Smart Deck 1.5 beta 38 carregado')
 })();
