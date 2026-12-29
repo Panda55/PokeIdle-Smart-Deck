@@ -22,11 +22,15 @@ function paintHunt(on,text){
   $('huntState').textContent=text
   $('huntState').title=text
 }
+let readingQuick=0
 async function refreshQuickHunt(reset=false){
+  if(readingQuick&&!reset)return
   if(changingHunt||page!=='game'||(!reset&&document.hidden))return
   const i=Number($('huntAccount').value),request=++huntRequest
   if(reset){$('huntSwitch').disabled=true;$('huntState').textContent='Consultando conta…'}
-  const x=await deck.farmSnapshot(i).catch(()=>null)
+  readingQuick=request
+  let x
+  try{x=await deck.farmSnapshot(i)}catch{x=null}finally{if(readingQuick===request)readingQuick=0}
   if(request!==huntRequest||changingHunt||i!==Number($('huntAccount').value))return
   if(!x){$('huntSwitch').disabled=true;$('huntState').textContent='Aguardando jogo';return}
   paintHunt(x.hunting,x.hunting||x.recommendation?.startsWith('Busca interrompida')?x.recommendation:'XP · '+(x.hunt||'Entre em uma hunt'))
@@ -91,7 +95,7 @@ let prefs={names:['Conta 1','Conta 2','Conta 3','Conta 4'],theme:'dark'};functio
 
 $('updateCheck').onclick=async()=>{try{const d=await deck.updateCheck();if(d.ready){if(confirm('Instalar a atualização beta e reiniciar?'))await deck.updateInstall()}else alert(d.status)}catch(e){msg(e.message)}};
 
-let visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};function syncVisual(){syncSplits();if($('perfMode'))$('perfMode').value=visualPrefs.performance||'balanced';$('visualMode').value=visualPrefs.mode;$('visualGap').value=visualPrefs.gap;$('visualAuto').checked=visualPrefs.auto;$('visualZoom').value=visualPrefs.zoom[Math.max(0,Number($('visualAccount').value))];$('visualZoom').disabled=visualPrefs.auto}async function saveVisual(){try{visualPrefs=await deck.visual(visualPrefs);syncVisual()}catch(e){msg(e.message)}}deck.prefs().then(x=>{if(x.visual)visualPrefs=x.visual;syncVisual()});$('visualMode').onchange=()=>{visualPrefs.mode=$('visualMode').value;saveVisual()};$('visualGap').onchange=()=>{visualPrefs.gap=Number($('visualGap').value);saveVisual()};$('visualAuto').onchange=()=>{visualPrefs.auto=$('visualAuto').checked;saveVisual()};$('visualAccount').onchange=syncVisual;$('visualZoom').onchange=()=>{const i=Number($('visualAccount').value),z=Number($('visualZoom').value);if(i<0)visualPrefs.zoom.fill(z);else visualPrefs.zoom[i]=z;saveVisual()};$('visualReset').onclick=()=>{visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};saveVisual()};$('visualFull').onclick=()=>deck.fullscreen().catch(e=>msg(e.message));
+let visualPrefs={mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};function syncVisual(){syncSplits();if($('perfMode'))$('perfMode').value=visualPrefs.performance||'balanced';$('visualMode').value=visualPrefs.mode;$('visualGap').value=visualPrefs.gap;$('visualAuto').checked=visualPrefs.auto;$('visualZoom').value=visualPrefs.zoom[Math.max(0,Number($('visualAccount').value))];$('visualZoom').disabled=visualPrefs.auto}async function saveVisual(){try{visualPrefs=await deck.visual(visualPrefs);syncVisual()}catch(e){msg(e.message)}}deck.prefs().then(x=>{if(x.visual)visualPrefs=x.visual;syncVisual()});$('visualMode').onchange=()=>{visualPrefs.mode=$('visualMode').value;saveVisual()};$('visualGap').onchange=()=>{visualPrefs.gap=Number($('visualGap').value);saveVisual()};$('visualAuto').onchange=()=>{visualPrefs.auto=$('visualAuto').checked;saveVisual()};$('visualAccount').onchange=syncVisual;$('visualZoom').onchange=()=>{const i=Number($('visualAccount').value),z=Number($('visualZoom').value);if(i<0)visualPrefs.zoom.fill(z);else visualPrefs.zoom[i]=z;saveVisual()};$('visualReset').onclick=()=>{visualPrefs={performance:visualPrefs.performance,mode:'grid',gap:8,zoom:[70,70,70,70],auto:true};saveVisual()};$('visualFull').onclick=()=>deck.fullscreen().catch(e=>msg(e.message));
 
 $('updateChannel').onchange=async()=>{try{prefs.channel=$('updateChannel').value;prefs=await deck.preferences(prefs);applyPrefs()}catch(e){alert(e.message)}};
 
@@ -248,8 +252,8 @@ planPanel.innerHTML=`
 <pre id="preyHistory"></pre></div>
 <button id="preview">Testar sem gastar</button><button id="arm">Ativar Auto Prey</button><button id="cancel">Cancelar regra</button></div>
 <output id="previewResult" aria-live="polite"></output><output id="ruleState"></output><output id="ruleMsg"></output></details><details id="dividers" open><summary>Desempenho e divisórias</summary>
-<label>Renderização <select id="perfMode"><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="night">Noturno · 10 FPS</option><option value="ultra">Ultraleve · 5 FPS</option><option value="low2">Mínimo · 2 FPS</option><option value="original">Original do jogo</option></select></label>
-<p>Limites de animação em FPS (grade / foco / ocultas): Equilibrado 30 / 30 / 10, Economia 20 / 20 / 5, Noturno 10 / 30 / 5, Ultraleve 5 / 20 / 2 e Mínimo 2 / 10 / 2. Minimizado: 5 FPS ou 2 no Ultraleve e Mínimo. Mouse e teclado mantêm os limites. Se o jogo atrasar, selecione Original do jogo para remover os limites.</p><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p>
+<label>Renderização <select id="perfMode"><option value="adaptive">Adaptativo · CPU</option><option value="balanced">Equilibrado · 30 FPS</option><option value="eco">Economia · 20 FPS</option><option value="night">Noturno · 10 FPS</option><option value="ultra">Ultraleve · 5 FPS</option><option value="low2">Mínimo · 2 FPS</option><option value="original">Original do jogo</option></select></label>
+<p>Adaptativo começa com 5 FPS na grade. Se o Deck usar 18% ou mais de CPU em duas leituras seguidas, reduz um nível. Com até 8% por quatro leituras, sobe um nível. Grade de 2 a 20 FPS, foco de 10 a 30 e contas ocultas a 2 FPS. As leituras ocorrem a cada 15 segundos.</p><p>Limites de animação em FPS (grade / foco / ocultas): Equilibrado 30 / 30 / 10, Economia 20 / 20 / 5, Noturno 10 / 30 / 5, Ultraleve 5 / 20 / 2 e Mínimo 2 / 10 / 2. Minimizado: 5 FPS ou 2 no Ultraleve e Mínimo. Mouse e teclado mantêm os limites. Se o jogo atrasar, selecione Original do jogo para remover os limites.</p><p>Com Segundo plano ligado, o Smart Deck pede ao Windows que mantenha o PC acordado mesmo na bandeja. A tela pode apagar. Para liberar a suspensão automática, desmarque a opção na barra superior ou use Sair na bandeja.</p>
 <h3>Consumo do Deck</h3>
 <p>CPU e memória residente por processo a cada 15 s. O limite indica a configuração confirmada do controlador de animação, não os FPS reais. A CPU do processo gráfico não mede uso da GPU. Memória compartilhada pode aparecer mais de uma vez.</p>
 <button type="button" id="usageRefresh">Atualizar medições</button>

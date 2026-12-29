@@ -170,3 +170,59 @@ test('minimum grid sustains two frames per second during continuous input',()=>{
     }
   }
 })
+
+test('adaptive grid rejects spikes, preserves focus and ignores minimized pressure',()=>{
+ const main=fs.readFileSync('main.js','utf8')
+ const fn=main.slice(main.indexOf('function makeGovernor()'),main.indexOf('const usageHistory'))
+ const code=main.slice(main.indexOf('const rateCache='),main.indexOf('let resizeTask'))
+ const ctx={page:'game',focus:-1,win:{isMinimized:()=>false,isVisible:()=>true},prefs:{visual:{performance:'adaptive'}},trusted:()=>true}
+ vm.runInNewContext(fn+code+';this.control=governor',ctx)
+ const g=ctx.control
+ function rates(){
+   const rates=[]
+   for(let i=0;i<4;i++){
+     const wc={isDestroyed:()=>false,getURL:()=>'',isLoadingMainFrame:()=>false,executeJavaScript:async code=>vm.runInNewContext(code,{document:{getElementById:()=>({setDeckRate:n=>rates.push(n)})}})}
+     ctx.syncRate({webContents:wc},i)
+   }
+   return rates
+ }
+ assert.deepEqual(rates(),[5,5,5,5])
+ for(const n of [30,10,25])assert.equal(g.sample(n),false)
+ g.reset()
+ assert.equal(g.sample(25),false)
+ assert.equal(g.sample(25),true)
+ assert.deepEqual(rates(),[2,2,2,2])
+ for(let i=0;i<12;i++)g.sample(5)
+ assert.deepEqual(rates(),[20,20,20,20])
+ ctx.focus=1
+ assert.deepEqual(rates(),[2,30,2,2])
+ ctx.win.isMinimized=()=>true
+ assert.deepEqual(rates(),[2,2,2,2])
+ ctx.win.isMinimized=()=>false
+ ctx.prefs.visual.performance='ultra'
+ assert.deepEqual(rates(),[2,20,2,2])
+})
+test('rotating logs keep identical rewards, ignore duplicate redraws and skip unchanged siblings',()=>{
+ const {battleRewards,rewardDelta,xpWindow}=require('./strategy')
+ let reads=0,notify
+ const node={childNodes:[]}
+ const row=()=>({parentNode:node,textContent:'Alvo derrotado! +100 XP treinador, +120 XP Pokémon'})
+ node.childNodes=Array.from({length:200},row)
+ const context={document:{getElementById:()=>node},current:()=>'map',playerInfo:()=>({name:'demo'}),
+   MutationObserver:class{constructor(fn){notify=fn}observe(){}},xpWindow,rewardDelta,
+   battleRewards:text=>{reads++;return battleRewards(text)}}
+ const totals=vm.runInNewContext(source.slice(source.indexOf('let meter,observer'),source.indexOf('function sample()'))+'\nmeasure();sessionTotals',context)
+ for(let i=0;i<1000;i++){
+   const old=node.childNodes.pop();old.parentNode=null
+   const added=row();node.childNodes.unshift(added)
+   notify([{target:node,removedNodes:[old],addedNodes:[],previousSibling:node.childNodes.at(-1)},
+     {target:node,removedNodes:[],addedNodes:[added],nextSibling:node.childNodes[1]}])
+ }
+ assert.equal(reads,1200)
+ const old=node.childNodes
+ for(const n of old)n.parentNode=null
+ node.childNodes=Array.from({length:200},row)
+ notify([{target:node,removedNodes:old,addedNodes:node.childNodes}])
+ assert.equal(totals.sessionKills,1000)
+ assert.equal(totals.sessionXP,120000)
+})

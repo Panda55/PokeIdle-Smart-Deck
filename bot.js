@@ -27,8 +27,8 @@ function installDeckFrames(host){
     if(wake!==null)return
     if(!pending&&queue.size){
       // Avoid polling the display between paced frames. Keep long waits asleep until near the deadline.
-      const delay=due-performance.now()-(period>=200?5:17)
-      if(period>=50&&delay>2){
+      const delay=due-performance.now()-(period>=200?5:8)
+      if(period&&delay>2){
         wake=setTimeout(()=>{wake=null;schedule()},delay)
         return
       }
@@ -109,34 +109,43 @@ function measure(){
   meter={node,hunt,update,owner}
   if(!node||!hunt)return
   const cache=new WeakMap()
-  const read=nodes=>Array.from(nodes,n=>{
-    if(cache.has(n))return cache.get(n)
-    const values=battleRewards(n.textContent||'')
-    cache.set(n,values)
-    return values
-  }).flat()
-  const seen=new WeakSet(node.childNodes)
-  let previous=read(node.childNodes)
+  const parse=row=>{
+    const pairs=battleRewards(row.textContent||'')
+    cache.set(row,pairs)
+    return pairs
+  }
+  const seen=new WeakSet()
+  for(const row of node.childNodes){seen.add(row);parse(row)}
   observer=new MutationObserver(records=>{
     if(current()!==hunt||meter.update!==update)return
-    // Only a mutated row needs its reward text parsed again.
+    // Unchanged siblings cancel in the multiset difference. Read only affected rows.
+    const dirty=new Set(),added=new Set()
+    let replaced=false
     for(const record of records){
-      if(record.target===node)continue
-      let row=record.target
-      while(row&&row.parentNode!==node)row=row.parentNode
-      if(row)cache.delete(row)
+      if(record.target!==node){
+        replaced=true
+        let row=record.target
+        while(row&&row.parentNode!==node)row=row.parentNode
+        if(row)dirty.add(row)
+        continue
+      }
+      if(record.removedNodes.length&&!record.previousSibling&&!record.nextSibling)replaced=true
+      for(const row of record.removedNodes)dirty.add(row)
+      for(const row of record.addedNodes){dirty.add(row);added.add(row)}
     }
-    const redraw=records.some(r=>r.target!==node||r.removedNodes.length)
-    const added=records.flatMap(r=>Array.from(r.addedNodes))
-    const inserted=[...new Set(added.filter(n=>!seen.has(n)))]
-    for(const n of added){seen.add(n);cache.delete(n)}
-    const next=redraw?read(node.childNodes):read(inserted)
-    // A burst may rotate every row before the observer runs. Individual
-    // insertions alongside retained siblings are distinct even at equal XP.
-    const replaced=records.some(r=>r.target!==node||
-      (r.removedNodes.length&&!r.previousSibling&&!r.nextSibling))
-    const fresh=replaced?rewardDelta(previous,next):redraw?read(inserted):next
-    previous=redraw?next:previous.concat(next)
+    const before=[],after=[],inserted=[]
+    for(const row of dirty){
+      if(replaced&&cache.has(row))before.push(...cache.get(row))
+      cache.delete(row)
+      const isNew=added.has(row)&&!seen.has(row)
+      if(added.has(row))seen.add(row)
+      // Even short-lived entries count if inserted and rotated out in one burst.
+      if(row.parentNode!==node&&(!isNew||replaced))continue
+      const pairs=parse(row)
+      if(replaced)after.push(...pairs)
+      else if(isNew)inserted.push(...pairs)
+    }
+    const fresh=replaced?rewardDelta(before,after):inserted
     for(const [trainer,pokemon] of fresh){
       sessionTotals.sessionXP+=pokemon
       sessionTotals.sessionTrainer+=trainer
@@ -935,5 +944,5 @@ function tick(){
 tick()
 setInterval(tick,1250)
 window[deckHostKey]=host
-log('Smart Deck 1.5 beta 38 carregado')
+log('Smart Deck 1.5 beta 39 carregado')
 })();
